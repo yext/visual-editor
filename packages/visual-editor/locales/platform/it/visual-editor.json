@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Copia negli appunti",
-    "pasteFromClipboard": "Incolla dagli appunti"
+    "pasteFromClipboard": "Incolla dagli appunti",
+    "saveSection": "Sezione Salva"
   },
   "addEntityField": "Aggiungi campo di entità",
   "addImage": "Aggiungi immagine",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Confermare",
+  "confirmDeleteSavedSection": "Eliminare \"{{name}}\" dalle sezioni salvate?",
   "coordinate": "Coordinata",
   "copyLayout": "Copia layout",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Predefinito",
   "delete": "Eliminare",
   "deleteItem": "Elimina l'articolo",
+  "deleteSavedSection": "Elimina {{name}}",
   "discardChanges": {
     "discardChanges": "Scartare i cambiamenti",
     "warning": "Questa azione rimuoverà le modifiche locali. Non può essere annullato."
@@ -116,11 +119,14 @@
   "event": "Evento",
   "events": "Eventi",
   "failedToCopyLayout": "Impossibile copiare il layout.",
+  "failedToDeleteSavedSection": "Impossibile eliminare questa sezione salvata.",
+  "failedToInsertSavedSection": "Impossibile inserire questa sezione.",
   "failedToPasteComponentInvalidData": "Impossibile incollare: dati del componente non validi.",
   "failedToPasteComponentPermissionDenied": "Impossibile incollare: l'accesso agli appunti è bloccato. Abilita le autorizzazioni per incollare e riprova.",
   "failedToPasteLayout": "Impossibile incollare il layout.",
   "failedToPasteLayoutInvalidData": "Impossibile incollare: dati di layout non validi.",
   "failedToPasteLayoutPermissionDenied": "Impossibile incollare: l'accesso agli appunti è bloccato. Abilita le autorizzazioni per incollare e riprova.",
+  "failedToSaveSection": "Impossibile salvare questa sezione.",
   "faq": "FAQ",
   "fields": {
     "accentColor": "Colore accento",
@@ -552,6 +558,10 @@
   "resolveErrorsInEditor": "Per pubblicare, risolvi gli errori evidenziati nell'editor",
   "restaurants": "Ristoranti",
   "saturday": "Sabato",
+  "savedSectionName": "Nome della sezione",
+  "savedSectionNameRequired": "Inserisci il nome della sezione.",
+  "savedSectionUnavailable": "Questa sezione non è disponibile in questo layout.",
+  "savedSections": "Sezioni salvate",
   "schemaMarkup": "Markup dello schema",
   "schemaMode": "Modalità schema",
   "search": "Ricerca",

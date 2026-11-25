@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "复制到剪贴板",
-    "pasteFromClipboard": "从剪贴板粘贴"
+    "pasteFromClipboard": "从剪贴板粘贴",
+    "saveSection": "保存部分"
   },
   "addEntityField": "添加实体字段",
   "addImage": "添加图片",
@@ -87,6 +88,7 @@
     "video": "视频"
   },
   "confirm": "确认",
+  "confirmDeleteSavedSection": "从保存的部分中删除“{{name}}”吗？",
   "coordinate": "协调",
   "copyLayout": "复制布局",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "默认",
   "delete": "删除",
   "deleteItem": "删除项目",
+  "deleteSavedSection": "删除 {{name}}",
   "discardChanges": {
     "discardChanges": "丢弃变化",
     "warning": "此操作将消除您的本地更改。它不能撤消。"
@@ -116,11 +119,14 @@
   "event": "事件",
   "events": "活动",
   "failedToCopyLayout": "复制布局失败。",
+  "failedToDeleteSavedSection": "无法删除此已保存的部分。",
+  "failedToInsertSavedSection": "无法插入此部分。",
   "failedToPasteComponentInvalidData": "粘贴失败：组件数据无效。",
   "failedToPasteComponentPermissionDenied": "粘贴失败：剪贴板访问被阻止。启用粘贴权限并重试。",
   "failedToPasteLayout": "粘贴布局失败。",
   "failedToPasteLayoutInvalidData": "粘贴失败：布局数据无效。",
   "failedToPasteLayoutPermissionDenied": "粘贴失败：剪贴板访问被阻止。启用粘贴权限并重试。",
+  "failedToSaveSection": "无法保存此部分。",
   "faq": "常问问题",
   "fields": {
     "accentColor": "强调色",
@@ -540,6 +546,10 @@
   "resolveErrorsInEditor": "要发布，请解决编辑器中突出显示的错误",
   "restaurants": "餐厅",
   "saturday": "周六",
+  "savedSectionName": "栏目名称",
+  "savedSectionNameRequired": "输入部分名称。",
+  "savedSectionUnavailable": "此部分在此布局中不可用。",
+  "savedSections": "保存的部分",
   "schemaMarkup": "模式标记",
   "schemaMode": "架构模式",
   "search": "搜索",

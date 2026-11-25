@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Kopirajte u međuspremnik",
-    "pasteFromClipboard": "Zalijepi iz međuspremnika"
+    "pasteFromClipboard": "Zalijepi iz međuspremnika",
+    "saveSection": "Spremi odjeljak"
   },
   "addEntityField": "Dodajte polje entiteta",
   "addImage": "Dodaj sliku",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Potvrditi",
+  "confirmDeleteSavedSection": "Izbrisati \"{{name}}\" iz Spremljenih odjeljaka?",
   "coordinate": "Koordinata",
   "copyLayout": "Kopiraj izgled",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Zadano",
   "delete": "Izbrisati",
   "deleteItem": "Izbriši predmet",
+  "deleteSavedSection": "Izbriši {{name}}",
   "discardChanges": {
     "discardChanges": "Odbaciti promjene",
     "warning": "Ova će radnja ukloniti vaše lokalne promjene. Ne može se poništiti."
@@ -116,11 +119,14 @@
   "event": "Događaj",
   "events": "Događaji",
   "failedToCopyLayout": "Kopiranje izgleda nije uspjelo.",
+  "failedToDeleteSavedSection": "Nije moguće izbrisati ovaj spremljeni odjeljak.",
+  "failedToInsertSavedSection": "Nije moguće umetnuti ovaj odjeljak.",
   "failedToPasteComponentInvalidData": "Nije uspjelo lijepljenje: nevažeći podaci komponente.",
   "failedToPasteComponentPermissionDenied": "Lijepljenje nije uspjelo: pristup međuspremniku je blokiran. Omogućite dopuštenja za lijepljenje i pokušajte ponovno.",
   "failedToPasteLayout": "Nije uspjelo lijepljenje izgleda.",
   "failedToPasteLayoutInvalidData": "Nije uspjelo lijepljenje: nevažeći podaci o izgledu.",
   "failedToPasteLayoutPermissionDenied": "Lijepljenje nije uspjelo: pristup međuspremniku je blokiran. Omogućite dopuštenja za lijepljenje i pokušajte ponovno.",
+  "failedToSaveSection": "Nije moguće spremiti ovaj odjeljak.",
   "faq": "FAQ",
   "fields": {
     "accentColor": "Boja akcenta",
@@ -552,6 +558,10 @@
   "resolveErrorsInEditor": "Da biste objavili, riješite pogreške istaknute u uređivaču",
   "restaurants": "Restorani",
   "saturday": "subota",
+  "savedSectionName": "Naziv odjeljka",
+  "savedSectionNameRequired": "Unesite naziv odjeljka.",
+  "savedSectionUnavailable": "Ovaj odjeljak nije dostupan u ovom izgledu.",
+  "savedSections": "Spremljene sekcije",
   "schemaMarkup": "Oznaka sheme",
   "schemaMode": "Način sheme",
   "search": "Pretraživanje",

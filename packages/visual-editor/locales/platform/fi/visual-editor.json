@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Kopioi leikepöydälle",
-    "pasteFromClipboard": "Liittää leikepöydältä"
+    "pasteFromClipboard": "Liittää leikepöydältä",
+    "saveSection": "Tallenna osio"
   },
   "addEntityField": "Lisää entiteettikenttä",
   "addImage": "Lisää kuva",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Vahvistaa",
+  "confirmDeleteSavedSection": "Poistetaanko \"{{name}}\" tallennetuista osioista?",
   "coordinate": "Koordinoida",
   "copyLayout": "Kopioi asettelu",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Oletus",
   "delete": "Poistaa",
   "deleteItem": "Poista kohde",
+  "deleteSavedSection": "Poista {{name}}",
   "discardChanges": {
     "discardChanges": "Hylätä muutokset",
     "warning": "Tämä toiminto poistaa paikalliset muutokset. Sitä ei voida peruuttaa."
@@ -116,11 +119,14 @@
   "event": "Tapahtuma",
   "events": "Tapahtumat",
   "failedToCopyLayout": "Asettelun kopioiminen epäonnistui.",
+  "failedToDeleteSavedSection": "Tätä tallennettua osiota ei voi poistaa.",
+  "failedToInsertSavedSection": "Tätä osaa ei voi lisätä.",
   "failedToPasteComponentInvalidData": "Liitäminen epäonnistui: virheelliset komponenttitiedot.",
   "failedToPasteComponentPermissionDenied": "Liitäminen epäonnistui: Leikepöydän käyttö on estetty. Ota liittämisoikeudet käyttöön ja yritä uudelleen.",
   "failedToPasteLayout": "Asettelun liittäminen epäonnistui.",
   "failedToPasteLayoutInvalidData": "Liitäminen epäonnistui: Virheelliset asettelutiedot.",
   "failedToPasteLayoutPermissionDenied": "Liitäminen epäonnistui: Leikepöydän käyttö on estetty. Ota liittämisoikeudet käyttöön ja yritä uudelleen.",
+  "failedToSaveSection": "Tätä osiota ei voi tallentaa.",
   "faq": "Faq",
   "fields": {
     "accentColor": "Aksenttiväri",
@@ -540,6 +546,10 @@
   "resolveErrorsInEditor": "Korjaa editorissa korostetut virheet julkaistaksesi",
   "restaurants": "Ravintolat",
   "saturday": "lauantai",
+  "savedSectionName": "Osion nimi",
+  "savedSectionNameRequired": "Anna osion nimi.",
+  "savedSectionUnavailable": "Tämä osio ei ole käytettävissä tässä asettelussa.",
+  "savedSections": "Tallennetut osiot",
   "schemaMarkup": "Kaavio",
   "schemaMode": "Skeeman tila",
   "search": "Haku",

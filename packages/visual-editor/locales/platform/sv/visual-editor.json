@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Kopiera till Urklipp",
-    "pasteFromClipboard": "Klistra in från urklipp"
+    "pasteFromClipboard": "Klistra in från urklipp",
+    "saveSection": "Spara avsnitt"
   },
   "addEntityField": "Lägg till enhetsfält",
   "addImage": "Lägg till bild",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Bekräfta",
+  "confirmDeleteSavedSection": "Ta bort \"{{name}}\" från sparade avsnitt?",
   "coordinate": "Samordna",
   "copyLayout": "Kopiera layout",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Standard",
   "delete": "Radera",
   "deleteItem": "Ta bort objekt",
+  "deleteSavedSection": "Ta bort {{name}}",
   "discardChanges": {
     "discardChanges": "Kassera förändringar",
     "warning": "Denna åtgärd kommer att ta bort dina lokala förändringar. Det kan inte ångras."
@@ -116,11 +119,14 @@
   "event": "Händelse",
   "events": "Händelser",
   "failedToCopyLayout": "Det gick inte att kopiera layouten.",
+  "failedToDeleteSavedSection": "Det går inte att ta bort detta sparade avsnitt.",
+  "failedToInsertSavedSection": "Det går inte att infoga detta avsnitt.",
   "failedToPasteComponentInvalidData": "Det gick inte att klistra in: Ogiltig komponentdata.",
   "failedToPasteComponentPermissionDenied": "Det gick inte att klistra in: Urklippsåtkomst är blockerad. Aktivera inklistringsbehörigheter och försök igen.",
   "failedToPasteLayout": "Det gick inte att klistra in layouten.",
   "failedToPasteLayoutInvalidData": "Det gick inte att klistra in: Ogiltig layoutdata.",
   "failedToPasteLayoutPermissionDenied": "Det gick inte att klistra in: Urklippsåtkomst är blockerad. Aktivera inklistringsbehörigheter och försök igen.",
+  "failedToSaveSection": "Det går inte att spara det här avsnittet.",
   "faq": "Vanliga frågor",
   "fields": {
     "accentColor": "Accentfärg",
@@ -540,6 +546,10 @@
   "resolveErrorsInEditor": "För att publicera, åtgärda felen som markerats i redigeraren",
   "restaurants": "Restauranger",
   "saturday": "Lördag",
+  "savedSectionName": "Sektionens namn",
+  "savedSectionNameRequired": "Ange ett avsnittsnamn.",
+  "savedSectionUnavailable": "Det här avsnittet är inte tillgängligt i den här layouten.",
+  "savedSections": "Sparade avsnitt",
   "schemaMarkup": "Schematmarkering",
   "schemaMode": "Schemaläge",
   "search": "Söka",

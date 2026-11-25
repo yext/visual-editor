@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Kopēt uz starpliktuvi",
-    "pasteFromClipboard": "Paste no starpliktuves"
+    "pasteFromClipboard": "Paste no starpliktuves",
+    "saveSection": "Saglabāt sadaļu"
   },
   "addEntityField": "Pievienojiet entītijas lauku",
   "addImage": "Pievienot attēlu",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Apstiprināt",
+  "confirmDeleteSavedSection": "Vai izdzēst \"{{name}}\" no saglabātajām sadaļām?",
   "coordinate": "Koordinēt",
   "copyLayout": "Kopēt izkārtojumu",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Noklusējums",
   "delete": "Dzēst",
   "deleteItem": "Dzēst vienumu",
+  "deleteSavedSection": "Dzēst {{name}}",
   "discardChanges": {
     "discardChanges": "Izmest izmaiņas",
     "warning": "Šī darbība noņems jūsu vietējās izmaiņas. To nevar atsaukt."
@@ -116,11 +119,14 @@
   "event": "Notikums",
   "events": "Pasākumi",
   "failedToCopyLayout": "Neizdevās kopēt izkārtojumu.",
+  "failedToDeleteSavedSection": "Nevar izdzēst šo saglabāto sadaļu.",
+  "failedToInsertSavedSection": "Nevar ievietot šo sadaļu.",
   "failedToPasteComponentInvalidData": "Neizdevās ielīmēt: nederīgi komponenta dati.",
   "failedToPasteComponentPermissionDenied": "Neizdevās ielīmēt: piekļuve starpliktuvei ir bloķēta. Iespējojiet ielīmēšanas atļaujas un mēģiniet vēlreiz.",
   "failedToPasteLayout": "Neizdevās ielīmēt izkārtojumu.",
   "failedToPasteLayoutInvalidData": "Neizdevās ielīmēt: nederīgi izkārtojuma dati.",
   "failedToPasteLayoutPermissionDenied": "Neizdevās ielīmēt: piekļuve starpliktuvei ir bloķēta. Iespējojiet ielīmēšanas atļaujas un mēģiniet vēlreiz.",
+  "failedToSaveSection": "Nevar saglabāt šo sadaļu.",
   "faq": "FAQ",
   "fields": {
     "accentColor": "Akcenta krāsa",
@@ -547,6 +553,10 @@
   "resolveErrorsInEditor": "Lai publicētu, atrisiniet redaktorā iezīmētās kļūdas",
   "restaurants": "Restorāni",
   "saturday": "Sestdiena",
+  "savedSectionName": "Sadaļas nosaukums",
+  "savedSectionNameRequired": "Ievadiet sadaļas nosaukumu.",
+  "savedSectionUnavailable": "Šajā izkārtojumā šī sadaļa nav pieejama.",
+  "savedSections": "Saglabātās sadaļas",
   "schemaMarkup": "Shēmas uzcenojums",
   "schemaMode": "Shēmas režīms",
   "search": "Meklēšana",

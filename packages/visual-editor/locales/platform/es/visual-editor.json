@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Copiar al portapapeles",
-    "pasteFromClipboard": "Pegar del portapapeles"
+    "pasteFromClipboard": "Pegar del portapapeles",
+    "saveSection": "Guardar sección"
   },
   "addEntityField": "Agregar campo de entidad",
   "addImage": "Agregar imagen",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Confirmar",
+  "confirmDeleteSavedSection": "¿Eliminar \"{{name}}\" de las secciones guardadas?",
   "coordinate": "Coordinar",
   "copyLayout": "Copiar diseño",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Por defecto",
   "delete": "Borrar",
   "deleteItem": "Eliminar el artículo",
+  "deleteSavedSection": "Eliminar {{name}}",
   "discardChanges": {
     "discardChanges": "Descartar cambios",
     "warning": "Esta acción eliminará sus cambios locales. No se puede deshacer."
@@ -116,11 +119,14 @@
   "event": "Evento",
   "events": "Eventos",
   "failedToCopyLayout": "No se pudo copiar el diseño.",
+  "failedToDeleteSavedSection": "No se puede eliminar esta sección guardada.",
+  "failedToInsertSavedSection": "No se puede insertar esta sección.",
   "failedToPasteComponentInvalidData": "No se pudo pegar: datos del componente no válidos.",
   "failedToPasteComponentPermissionDenied": "No se pudo pegar: el acceso al portapapeles está bloqueado. Habilite los permisos para pegar y vuelva a intentarlo.",
   "failedToPasteLayout": "No se pudo pegar el diseño.",
   "failedToPasteLayoutInvalidData": "No se pudo pegar: datos de diseño no válidos.",
   "failedToPasteLayoutPermissionDenied": "No se pudo pegar: el acceso al portapapeles está bloqueado. Habilite los permisos para pegar y vuelva a intentarlo.",
+  "failedToSaveSection": "No se puede guardar esta sección.",
   "faq": "Preguntas frecuentes",
   "fields": {
     "accentColor": "Color de acento",
@@ -552,6 +558,10 @@
   "resolveErrorsInEditor": "Para publicar, resuelve los errores resaltados en el editor.",
   "restaurants": "Restaurantes",
   "saturday": "Sábado",
+  "savedSectionName": "Nombre de la sección",
+  "savedSectionNameRequired": "Ingrese un nombre de sección.",
+  "savedSectionUnavailable": "Esta sección no está disponible en este diseño.",
+  "savedSections": "Secciones guardadas",
   "schemaMarkup": "Marcado de esquema",
   "schemaMode": "Modo de esquema",
   "search": "Buscar",

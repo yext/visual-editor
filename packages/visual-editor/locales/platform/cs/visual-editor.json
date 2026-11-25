@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Kopírovat do schránky",
-    "pasteFromClipboard": "Vložit ze schránky"
+    "pasteFromClipboard": "Vložit ze schránky",
+    "saveSection": "Uložit sekci"
   },
   "addEntityField": "Přidat pole entity",
   "addImage": "Přidat obrázek",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Potvrdit",
+  "confirmDeleteSavedSection": "Smazat „{{name}}“ z uložených sekcí?",
   "coordinate": "Koordinovat",
   "copyLayout": "Kopírovat rozložení",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Výchozí",
   "delete": "Vymazat",
   "deleteItem": "Odstranit položku",
+  "deleteSavedSection": "Smazat {{name}}",
   "discardChanges": {
     "discardChanges": "Zlikvidovat změny",
     "warning": "Tato akce odstraní vaše místní změny. Nelze to vrátit."
@@ -116,11 +119,14 @@
   "event": "Událost",
   "events": "Události",
   "failedToCopyLayout": "Kopírování rozvržení se nezdařilo.",
+  "failedToDeleteSavedSection": "Tuto uloženou sekci nelze smazat.",
+  "failedToInsertSavedSection": "Tuto sekci nelze vložit.",
   "failedToPasteComponentInvalidData": "Vložení se nezdařilo: Neplatná data komponenty.",
   "failedToPasteComponentPermissionDenied": "Vložení se nezdařilo: Přístup do schránky je zablokován. Povolte oprávnění pro vkládání a zkuste to znovu.",
   "failedToPasteLayout": "Vložení rozvržení se nezdařilo.",
   "failedToPasteLayoutInvalidData": "Vložení se nezdařilo: Neplatná data rozvržení.",
   "failedToPasteLayoutPermissionDenied": "Vložení se nezdařilo: Přístup do schránky je zablokován. Povolte oprávnění pro vkládání a zkuste to znovu.",
+  "failedToSaveSection": "Tuto sekci nelze uložit.",
   "faq": "FAQ",
   "fields": {
     "accentColor": "Barva zvýraznění",
@@ -564,6 +570,10 @@
   "resolveErrorsInEditor": "Chcete-li publikovat, vyřešte chyby zvýrazněné v editoru",
   "restaurants": "Restaurace",
   "saturday": "sobota",
+  "savedSectionName": "Název sekce",
+  "savedSectionNameRequired": "Zadejte název sekce.",
+  "savedSectionUnavailable": "Tato sekce není v tomto rozložení dostupná.",
+  "savedSections": "Uložené sekce",
   "schemaMarkup": "Označení schématu",
   "schemaMode": "Režim schématu",
   "search": "Vyhledávání",

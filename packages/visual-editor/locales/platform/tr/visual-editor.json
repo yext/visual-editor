@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Panoya Kopyala",
-    "pasteFromClipboard": "Panodan Yapıştır"
+    "pasteFromClipboard": "Panodan Yapıştır",
+    "saveSection": "Bölümü kaydet"
   },
   "addEntityField": "Varlık alanı ekle",
   "addImage": "Resim Ekle",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Onaylamak",
+  "confirmDeleteSavedSection": "\"{{name}}\" Kaydedilen bölümlerden silinsin mi?",
   "coordinate": "Koordinat",
   "copyLayout": "Düzeni Kopyala",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Varsayılan",
   "delete": "Silmek",
   "deleteItem": "Öğeyi sil",
+  "deleteSavedSection": "{{name}} sil",
   "discardChanges": {
     "discardChanges": "Değişiklikleri at",
     "warning": "Bu eylem yerel değişikliklerinizi kaldıracaktır. Geri alınamaz."
@@ -116,11 +119,14 @@
   "event": "Etkinlik",
   "events": "Olaylar",
   "failedToCopyLayout": "Düzen kopyalanamadı.",
+  "failedToDeleteSavedSection": "Bu kayıtlı bölüm silinemiyor.",
+  "failedToInsertSavedSection": "Bu bölüm eklenemiyor.",
   "failedToPasteComponentInvalidData": "Yapıştırılamadı: Geçersiz bileşen verileri.",
   "failedToPasteComponentPermissionDenied": "Yapıştırılamadı: Pano erişimi engellendi. Yapıştırma izinlerini etkinleştirip tekrar deneyin.",
   "failedToPasteLayout": "Düzen yapıştırılamadı.",
   "failedToPasteLayoutInvalidData": "Yapıştırılamadı: Geçersiz düzen verileri.",
   "failedToPasteLayoutPermissionDenied": "Yapıştırılamadı: Pano erişimi engellendi. Yapıştırma izinlerini etkinleştirip tekrar deneyin.",
+  "failedToSaveSection": "Bu bölüm kaydedilemiyor.",
   "faq": "SSS",
   "fields": {
     "accentColor": "Vurgu Rengi",
@@ -540,6 +546,10 @@
   "resolveErrorsInEditor": "Yayınlamak için düzenleyicide vurgulanan hataları çözün",
   "restaurants": "Restoranlar",
   "saturday": "Cumartesi",
+  "savedSectionName": "Bölüm adı",
+  "savedSectionNameRequired": "Bir bölüm adı girin.",
+  "savedSectionUnavailable": "Bu bölüm bu düzende kullanılamıyor.",
+  "savedSections": "Kaydedilen bölümler",
   "schemaMarkup": "Şema işaretlemesi",
   "schemaMode": "Şema modu",
   "search": "Aramak",

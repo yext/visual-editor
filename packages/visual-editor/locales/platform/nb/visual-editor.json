@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Kopier til utklippstavlen",
-    "pasteFromClipboard": "Lim inn fra utklippstavlen"
+    "pasteFromClipboard": "Lim inn fra utklippstavlen",
+    "saveSection": "Lagre delen"
   },
   "addEntityField": "Legg til enhetsfelt",
   "addImage": "Legg til bilde",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Bekrefte",
+  "confirmDeleteSavedSection": "Vil du slette «{{name}}» fra lagrede seksjoner?",
   "coordinate": "Koordinere",
   "copyLayout": "Kopier layout",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Misligholde",
   "delete": "Slett",
   "deleteItem": "Slett elementet",
+  "deleteSavedSection": "Slett {{name}}",
   "discardChanges": {
     "discardChanges": "Kast endringer",
     "warning": "Denne handlingen vil fjerne dine lokale endringer. Det kan ikke angre."
@@ -116,11 +119,14 @@
   "event": "Hendelse",
   "events": "Hendelser",
   "failedToCopyLayout": "Kunne ikke kopiere layout.",
+  "failedToDeleteSavedSection": "Kan ikke slette denne lagrede delen.",
+  "failedToInsertSavedSection": "Kan ikke sette inn denne delen.",
   "failedToPasteComponentInvalidData": "Kunne ikke lime inn: Ugyldige komponentdata.",
   "failedToPasteComponentPermissionDenied": "Kunne ikke lime inn: Utklippstavletilgang er blokkert. Aktiver lim inn tillatelser og prøv igjen.",
   "failedToPasteLayout": "Kunne ikke lime inn layout.",
   "failedToPasteLayoutInvalidData": "Kunne ikke lime inn: Ugyldige layoutdata.",
   "failedToPasteLayoutPermissionDenied": "Kunne ikke lime inn: Utklippstavletilgang er blokkert. Aktiver lim inn tillatelser og prøv igjen.",
+  "failedToSaveSection": "Kan ikke lagre denne delen.",
   "faq": "FAQ",
   "fields": {
     "accentColor": "Aksentfarge",
@@ -540,6 +546,10 @@
   "resolveErrorsInEditor": "For å publisere må du løse feilene som er uthevet i redigeringsprogrammet",
   "restaurants": "Restauranter",
   "saturday": "lørdag",
+  "savedSectionName": "Navn på seksjon",
+  "savedSectionNameRequired": "Skriv inn et seksjonsnavn.",
+  "savedSectionUnavailable": "Denne delen er utilgjengelig i denne layouten.",
+  "savedSections": "Lagrede seksjoner",
   "schemaMarkup": "Skjema markering",
   "schemaMode": "Skjemamodus",
   "search": "Søk",

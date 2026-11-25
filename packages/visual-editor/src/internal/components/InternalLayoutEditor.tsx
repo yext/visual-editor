@@ -17,6 +17,7 @@ import {
   useGetPuck,
   walkTree,
   type History,
+  type OnAction,
 } from "@puckeditor/core";
 import { ClipboardCopyIcon, ClipboardPasteIcon } from "lucide-react";
 import * as lzstring from "lz-string";
@@ -29,6 +30,7 @@ import { TransformedFieldTooltip } from "../puck/components/TransformedFieldTool
 import { useErrorContext } from "../../contexts/ErrorContext.tsx";
 import { Metadata } from "../../editor/Editor.tsx";
 import { EntityTooltipsProvider } from "../../editor/EntityField.tsx";
+import { SavedSectionsContext } from "../../local-editor/savedSectionsStorage.tsx";
 import { YextPuckFieldOverrides } from "../../fields/fieldOverrides.ts";
 import { cn } from "../../utils/cn.ts";
 import { DevLogger } from "../../utils/devLogger.ts";
@@ -50,6 +52,8 @@ import {
   LayoutPuckOverride,
   LayoutPreviewOverride,
 } from "./LayoutPuckOverride.tsx";
+import { SaveSectionAction } from "./SavedSectionEditor.tsx";
+import { withSavedSectionDrawers } from "./savedSectionDrawerConfig.ts";
 
 const devLogger = new DevLogger();
 const usePuck = createUsePuck();
@@ -138,6 +142,22 @@ export const InternalLayoutEditor = ({
   const chatUi = React.useContext(LayoutGenerationChatUiContext);
   const editorRef = React.useRef<HTMLDivElement>(null);
   const intent = React.useContext(IntentPageGenerationContext);
+  const savedSections = React.useContext(SavedSectionsContext)?.sections;
+  const savedSectionActionRef = useRef<OnAction>();
+  const onPuckAction = useCallback<OnAction>(
+    (action, state, previous): void => {
+      savedSectionActionRef.current?.(action, state, previous);
+    },
+    []
+  );
+  const SavedSectionPuckOverride = useCallback(
+    ({ children }: { children: React.ReactNode }): React.ReactElement => (
+      <LayoutPuckOverride savedSectionActionRef={savedSectionActionRef}>
+        {children}
+      </LayoutPuckOverride>
+    ),
+    []
+  );
 
   const layoutGenerationActive =
     (chatUi?.chat.isGeneratingPage ?? false) || (intent?.blocked ?? false);
@@ -321,6 +341,16 @@ export const InternalLayoutEditor = ({
         )
       : translatedConfig;
   }, [puckConfig, i18n.language]);
+  const editorConfig = React.useMemo(
+    (): typeof translatedPuckConfigWithRootFields =>
+      savedSections?.length
+        ? withSavedSectionDrawers(
+            translatedPuckConfigWithRootFields,
+            savedSections
+          )
+        : translatedPuckConfigWithRootFields,
+    [translatedPuckConfigWithRootFields, savedSections]
+  );
 
   // Prevent setPointerCapture errors by wrapping the native method, this is a workaround for a bug in the Puck library where the pointer gets stuck in a drag state when it is no longer active.
   React.useEffect(() => {
@@ -414,12 +444,13 @@ export const InternalLayoutEditor = ({
         aria-busy={layoutGenerationActive || undefined}
       >
         <Puck
-          config={translatedPuckConfigWithRootFields}
+          config={editorConfig}
           dnd={{ enableDragHandle: true }}
           fieldTransforms={fieldTransforms}
           data={{}} // we use puckInitialHistory instead
           initialHistory={puckInitialHistory}
           plugins={plugins}
+          onAction={savedSections ? onPuckAction : undefined}
           overrides={{
             componentOverlay: TransformedFieldTooltip,
             fields: fieldsOverride,
@@ -599,6 +630,7 @@ export const InternalLayoutEditor = ({
                   >
                     <ClipboardPasteIcon size={16} />
                   </ActionBar.Action>
+                  <SaveSectionAction disabled={layoutGenerationActive} />
                 </>
               );
 
@@ -617,7 +649,7 @@ export const InternalLayoutEditor = ({
               );
             },
             fieldLabel: LayoutFieldLabel,
-            puck: LayoutPuckOverride,
+            puck: savedSections ? SavedSectionPuckOverride : LayoutPuckOverride,
             preview: LayoutPreviewOverride,
           }}
           metadata={metadata}

@@ -1,0 +1,13 @@
+import { createContext } from "react";
+import type { SavedSection } from "../../local-editor/savedSectionsStorage.tsx";
+
+const savedSectionDrawerPrefix = "SavedSection-";
+
+export const getSavedSectionDrawerType = (section: SavedSection): string =>
+  `${savedSectionDrawerPrefix}${section.id}`;
+export const isSavedSectionDrawerType = (type: string): boolean =>
+  type.startsWith(savedSectionDrawerPrefix);
+
+export const SavedSectionEditorContext = createContext<{
+  getSavedSectionType: (section: SavedSection) => string | undefined;
+} | null>(null);

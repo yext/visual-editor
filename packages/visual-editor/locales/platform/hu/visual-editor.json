@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Másolja a vágólapra",
-    "pasteFromClipboard": "Beilleszteni a vágólapról"
+    "pasteFromClipboard": "Beilleszteni a vágólapról",
+    "saveSection": "Szakasz mentése"
   },
   "addEntityField": "Adja hozzá az entitás mezőt",
   "addImage": "Kép hozzáadása elemre",
@@ -87,6 +88,7 @@
     "video": "Videó"
   },
   "confirm": "Megerősít",
+  "confirmDeleteSavedSection": "Törli a \"{{name}}\" elemet a mentett szakaszok közül?",
   "coordinate": "Koordináta",
   "copyLayout": "Elrendezés másolása",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Alapértelmezett",
   "delete": "Töröl",
   "deleteItem": "Az elem törlése",
+  "deleteSavedSection": "{{name}} törlése",
   "discardChanges": {
     "discardChanges": "Dobja el a változásokat",
     "warning": "Ez a művelet eltávolítja a helyi változtatásokat. Nem lehet visszavonni."
@@ -116,11 +119,14 @@
   "event": "Esemény",
   "events": "Események",
   "failedToCopyLayout": "Nem sikerült másolni az elrendezést.",
+  "failedToDeleteSavedSection": "Ez a mentett szakasz nem törölhető.",
+  "failedToInsertSavedSection": "Ez a szakasz nem illeszthető be.",
   "failedToPasteComponentInvalidData": "Nem sikerült beilleszteni: Érvénytelen összetevőadatok.",
   "failedToPasteComponentPermissionDenied": "Nem sikerült beilleszteni: A vágólaphoz való hozzáférés le van tiltva. Engedélyezze a beillesztési engedélyeket, és próbálja újra.",
   "failedToPasteLayout": "Nem sikerült beilleszteni az elrendezést.",
   "failedToPasteLayoutInvalidData": "Nem sikerült beilleszteni: Érvénytelen elrendezési adatok.",
   "failedToPasteLayoutPermissionDenied": "Nem sikerült beilleszteni: A vágólaphoz való hozzáférés le van tiltva. Engedélyezze a beillesztési engedélyeket, és próbálja újra.",
+  "failedToSaveSection": "Ez a szakasz nem menthető.",
   "faq": "GYIK",
   "fields": {
     "accentColor": "Kiemelt szín",
@@ -540,6 +546,10 @@
   "resolveErrorsInEditor": "A közzétételhez oldja meg a szerkesztőben kiemelt hibákat",
   "restaurants": "Éttermek",
   "saturday": "szombat",
+  "savedSectionName": "Szakasz neve",
+  "savedSectionNameRequired": "Adja meg a szakasz nevét.",
+  "savedSectionUnavailable": "Ez a szakasz nem érhető el ebben az elrendezésben.",
+  "savedSections": "Mentett szakaszok",
   "schemaMarkup": "Séma jelölés",
   "schemaMode": "Sémamód",
   "search": "Keresés",

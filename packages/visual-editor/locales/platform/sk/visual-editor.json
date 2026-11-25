@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Kopírovať do schránky",
-    "pasteFromClipboard": "Pasta zo schránky"
+    "pasteFromClipboard": "Pasta zo schránky",
+    "saveSection": "Uložiť sekciu"
   },
   "addEntityField": "Pridať pole entity",
   "addImage": "Pridať obrázok",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Potvrdiť",
+  "confirmDeleteSavedSection": "Odstrániť „{{name}}“ z uložených sekcií?",
   "coordinate": "Koordinovať",
   "copyLayout": "Kopírovať rozloženie",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Predvolené",
   "delete": "Vymazať",
   "deleteItem": "Vymazať",
+  "deleteSavedSection": "Odstrániť {{name}}",
   "discardChanges": {
     "discardChanges": "Zlikvidovať zmeny",
     "warning": "Táto akcia odstráni vaše miestne zmeny. Nedá sa to vrátiť späť."
@@ -116,11 +119,14 @@
   "event": "Udalosť",
   "events": "Udalosti",
   "failedToCopyLayout": "Kopírovanie rozloženia zlyhalo.",
+  "failedToDeleteSavedSection": "Túto uloženú sekciu nie je možné odstrániť.",
+  "failedToInsertSavedSection": "Túto sekciu nie je možné vložiť.",
   "failedToPasteComponentInvalidData": "Prilepenie zlyhalo: Neplatné údaje komponentu.",
   "failedToPasteComponentPermissionDenied": "Prilepenie zlyhalo: Prístup do schránky je zablokovaný. Povoľte povolenia na prilepenie a skúste to znova.",
   "failedToPasteLayout": "Prilepenie rozloženia zlyhalo.",
   "failedToPasteLayoutInvalidData": "Prilepenie zlyhalo: Neplatné údaje rozloženia.",
   "failedToPasteLayoutPermissionDenied": "Prilepenie zlyhalo: Prístup do schránky je zablokovaný. Povoľte povolenia na prilepenie a skúste to znova.",
+  "failedToSaveSection": "Túto sekciu nie je možné uložiť.",
   "faq": "Často",
   "fields": {
     "accentColor": "Farba zvýraznenia",
@@ -564,6 +570,10 @@
   "resolveErrorsInEditor": "Ak chcete publikovať, vyriešte chyby zvýraznené v editore",
   "restaurants": "Reštaurácie",
   "saturday": "Sobota",
+  "savedSectionName": "Názov sekcie",
+  "savedSectionNameRequired": "Zadajte názov sekcie.",
+  "savedSectionUnavailable": "Táto sekcia nie je v tomto rozložení k dispozícii.",
+  "savedSections": "Uložené sekcie",
   "schemaMarkup": "Označenie schémy",
   "schemaMode": "Režim schémy",
   "search": "Hľadať",

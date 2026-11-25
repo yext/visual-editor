@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Kopieer naar klembord",
-    "pasteFromClipboard": "Plak van klembord"
+    "pasteFromClipboard": "Plak van klembord",
+    "saveSection": "Sectie opslaan"
   },
   "addEntityField": "Voeg een entiteitsveld toe",
   "addImage": "Afbeelding toevoegen",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Bevestigen",
+  "confirmDeleteSavedSection": "\"{{name}}\" verwijderen uit opgeslagen secties?",
   "coordinate": "Coördineren",
   "copyLayout": "Kopieer lay-out",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Standaard",
   "delete": "Verwijderen",
   "deleteItem": "Verwijder item",
+  "deleteSavedSection": "Verwijder {{name}}",
   "discardChanges": {
     "discardChanges": "Veranderingen weggooien",
     "warning": "Deze actie zal uw lokale wijzigingen verwijderen. Het kan niet ongedaan worden gemaakt."
@@ -116,11 +119,14 @@
   "event": "Evenement",
   "events": "Evenementen",
   "failedToCopyLayout": "Kan de lay-out niet kopiëren.",
+  "failedToDeleteSavedSection": "Kan deze opgeslagen sectie niet verwijderen.",
+  "failedToInsertSavedSection": "Kan deze sectie niet invoegen.",
   "failedToPasteComponentInvalidData": "Kan niet plakken: ongeldige componentgegevens.",
   "failedToPasteComponentPermissionDenied": "Kan niet plakken: toegang tot het klembord is geblokkeerd. Schakel plakmachtigingen in en probeer het opnieuw.",
   "failedToPasteLayout": "Kan de lay-out niet plakken.",
   "failedToPasteLayoutInvalidData": "Kan niet plakken: ongeldige lay-outgegevens.",
   "failedToPasteLayoutPermissionDenied": "Kan niet plakken: toegang tot het klembord is geblokkeerd. Schakel plakmachtigingen in en probeer het opnieuw.",
+  "failedToSaveSection": "Kan deze sectie niet opslaan.",
   "faq": "FAQ",
   "fields": {
     "accentColor": "Accentkleur",
@@ -540,6 +546,10 @@
   "resolveErrorsInEditor": "Om te publiceren, lost u de fouten op die in de editor zijn gemarkeerd",
   "restaurants": "Restaurants",
   "saturday": "Zaterdag",
+  "savedSectionName": "Sectienaam",
+  "savedSectionNameRequired": "Voer een sectienaam in.",
+  "savedSectionUnavailable": "Deze sectie is niet beschikbaar in deze lay-out.",
+  "savedSections": "Opgeslagen secties",
   "schemaMarkup": "Schema -aanmelding",
   "schemaMode": "Schemamodus",
   "search": "Zoekopdracht",

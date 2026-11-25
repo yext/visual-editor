@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Kopeeri lõikelauale",
-    "pasteFromClipboard": "Pasta lõikelaualt"
+    "pasteFromClipboard": "Pasta lõikelaualt",
+    "saveSection": "Salvesta jaotis"
   },
   "addEntityField": "Lisage olemiväli",
   "addImage": "Lisa pilt",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Kinnitama",
+  "confirmDeleteSavedSection": "Kas kustutada \"{{name}}\" salvestatud jaotistest?",
   "coordinate": "Koordinaat",
   "copyLayout": "Kopeeri paigutus",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Vaikimisi",
   "delete": "Kustutama",
   "deleteItem": "Kustuta üksus",
+  "deleteSavedSection": "Kustuta {{name}}",
   "discardChanges": {
     "discardChanges": "Muudatused äraviskamine",
     "warning": "See toiming eemaldab teie kohalikud muudatused. Seda ei saa teha."
@@ -116,11 +119,14 @@
   "event": "Sündmus",
   "events": "Sündmused",
   "failedToCopyLayout": "Paigutuse kopeerimine ebaõnnestus.",
+  "failedToDeleteSavedSection": "Seda salvestatud jaotist ei saa kustutada.",
+  "failedToInsertSavedSection": "Seda jaotist ei saa sisestada.",
   "failedToPasteComponentInvalidData": "Kleepimine ebaõnnestus: komponendi andmed on kehtetud.",
   "failedToPasteComponentPermissionDenied": "Kleepimine ebaõnnestus: juurdepääs lõikelauale on blokeeritud. Lubage kleepimisload ja proovige uuesti.",
   "failedToPasteLayout": "Paigutuse kleepimine ebaõnnestus.",
   "failedToPasteLayoutInvalidData": "Kleepimine ebaõnnestus: küljenduse andmed on kehtetud.",
   "failedToPasteLayoutPermissionDenied": "Kleepimine ebaõnnestus: juurdepääs lõikelauale on blokeeritud. Lubage kleepimisload ja proovige uuesti.",
+  "failedToSaveSection": "Seda jaotist ei saa salvestada.",
   "faq": "KKK",
   "fields": {
     "accentColor": "Aktsentvärv",
@@ -540,6 +546,10 @@
   "resolveErrorsInEditor": "Avaldamiseks lahendage redaktoris esile tõstetud vead",
   "restaurants": "Restoranid",
   "saturday": "Laupäev",
+  "savedSectionName": "Sektsiooni nimi",
+  "savedSectionNameRequired": "Sisestage jaotise nimi.",
+  "savedSectionUnavailable": "See jaotis pole selle paigutuse korral saadaval.",
+  "savedSections": "Salvestatud jaotised",
   "schemaMarkup": "Skeemi märgistus",
   "schemaMode": "Skeemi režiim",
   "search": "Otsima",

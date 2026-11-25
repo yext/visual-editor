@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Kopijuokite į mainų sritį",
-    "pasteFromClipboard": "Įklijuokite iš mainų srities"
+    "pasteFromClipboard": "Įklijuokite iš mainų srities",
+    "saveSection": "Išsaugoti skyrių"
   },
   "addEntityField": "Pridėti subjekto lauką",
   "addImage": "Pridėti vaizdą",
@@ -87,6 +88,7 @@
     "video": "Vaizdo įrašas"
   },
   "confirm": "Patvirtinti",
+  "confirmDeleteSavedSection": "Ištrinti „{{name}}“ iš išsaugotų skilčių?",
   "coordinate": "Koordinatė",
   "copyLayout": "Kopijuoti išdėstymą",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Numatytoji",
   "delete": "Ištrinti",
   "deleteItem": "Ištrinti elementą",
+  "deleteSavedSection": "Ištrinti {{name}}",
   "discardChanges": {
     "discardChanges": "Išmeskite pokyčius",
     "warning": "Šis veiksmas pašalins jūsų vietinius pakeitimus. To negalima panaikinti."
@@ -116,11 +119,14 @@
   "event": "Įvykis",
   "events": "Renginiai",
   "failedToCopyLayout": "Nepavyko nukopijuoti išdėstymo.",
+  "failedToDeleteSavedSection": "Negalima ištrinti šios išsaugotos skilties.",
+  "failedToInsertSavedSection": "Negalima įterpti šios sekcijos.",
   "failedToPasteComponentInvalidData": "Nepavyko įklijuoti: neteisingi komponento duomenys.",
   "failedToPasteComponentPermissionDenied": "Nepavyko įklijuoti: prieiga prie iškarpinės užblokuota. Įgalinkite įklijavimo leidimus ir bandykite dar kartą.",
   "failedToPasteLayout": "Nepavyko įklijuoti išdėstymo.",
   "failedToPasteLayoutInvalidData": "Nepavyko įklijuoti: neteisingi išdėstymo duomenys.",
   "failedToPasteLayoutPermissionDenied": "Nepavyko įklijuoti: prieiga prie iškarpinės užblokuota. Įgalinkite įklijavimo leidimus ir bandykite dar kartą.",
+  "failedToSaveSection": "Nepavyko išsaugoti šios skilties.",
   "faq": "DUK",
   "fields": {
     "accentColor": "Akcentinė spalva",
@@ -564,6 +570,10 @@
   "resolveErrorsInEditor": "Norėdami paskelbti, ištaisykite redaktoriuje paryškintas klaidas",
   "restaurants": "Restoranai",
   "saturday": "Šeštadienis",
+  "savedSectionName": "Skyriaus pavadinimas",
+  "savedSectionNameRequired": "Įveskite skyriaus pavadinimą.",
+  "savedSectionUnavailable": "Šiame išdėstyme ši skiltis nepasiekiama.",
+  "savedSections": "Išsaugotos sekcijos",
   "schemaMarkup": "Schemos žymėjimas",
   "schemaMode": "Schemos režimas",
   "search": "Ieškoti",

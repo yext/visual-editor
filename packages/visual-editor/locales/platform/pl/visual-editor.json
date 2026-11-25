@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Kopiuj do schowka",
-    "pasteFromClipboard": "Wklej ze schowka"
+    "pasteFromClipboard": "Wklej ze schowka",
+    "saveSection": "Zapisz sekcję"
   },
   "addEntityField": "Dodaj pole jednostki",
   "addImage": "Dodaj obraz",
@@ -87,6 +88,7 @@
     "video": "Wideo"
   },
   "confirm": "Potwierdzać",
+  "confirmDeleteSavedSection": "Usunąć „{{name}}” z zapisanych sekcji?",
   "coordinate": "Koordynować",
   "copyLayout": "Skopiuj układ",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Domyślny",
   "delete": "Usuwać",
   "deleteItem": "Usuń element",
+  "deleteSavedSection": "Usuń {{name}}",
   "discardChanges": {
     "discardChanges": "Odrzuć zmiany",
     "warning": "Ta akcja usunie twoje lokalne zmiany. Nie można go cofnąć."
@@ -116,11 +119,14 @@
   "event": "Wydarzenie",
   "events": "Wydarzenia",
   "failedToCopyLayout": "Nie udało się skopiować układu.",
+  "failedToDeleteSavedSection": "Nie można usunąć tej zapisanej sekcji.",
+  "failedToInsertSavedSection": "Nie można wstawić tej sekcji.",
   "failedToPasteComponentInvalidData": "Nie udało się wkleić: nieprawidłowe dane komponentu.",
   "failedToPasteComponentPermissionDenied": "Nie udało się wkleić: dostęp do schowka jest zablokowany. Włącz uprawnienia do wklejania i spróbuj ponownie.",
   "failedToPasteLayout": "Nie udało się wkleić układu.",
   "failedToPasteLayoutInvalidData": "Nie udało się wkleić: nieprawidłowe dane układu.",
   "failedToPasteLayoutPermissionDenied": "Nie udało się wkleić: dostęp do schowka jest zablokowany. Włącz uprawnienia do wklejania i spróbuj ponownie.",
+  "failedToSaveSection": "Nie można zapisać tej sekcji.",
   "faq": "FAQ",
   "fields": {
     "accentColor": "Kolor akcentujący",
@@ -564,6 +570,10 @@
   "resolveErrorsInEditor": "Aby opublikować, usuń błędy zaznaczone w edytorze",
   "restaurants": "Restauracje",
   "saturday": "Sobota",
+  "savedSectionName": "Nazwa sekcji",
+  "savedSectionNameRequired": "Wprowadź nazwę sekcji.",
+  "savedSectionUnavailable": "Ta sekcja jest niedostępna w tym układzie.",
+  "savedSections": "Zapisane sekcje",
   "schemaMarkup": "Znacznik schematu",
   "schemaMode": "Tryb schematu",
   "search": "Szukaj",

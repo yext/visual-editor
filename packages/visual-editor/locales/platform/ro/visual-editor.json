@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Copiați în clipboard",
-    "pasteFromClipboard": "Lipiți din clipboard"
+    "pasteFromClipboard": "Lipiți din clipboard",
+    "saveSection": "Salvare secțiune"
   },
   "addEntityField": "Adăugați câmpul entității",
   "addImage": "Adăugați o imagine",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Confirma",
+  "confirmDeleteSavedSection": "Ștergeți „{{name}}” din secțiunile Salvate?",
   "coordinate": "Coordona",
   "copyLayout": "Copiați aspectul",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Implicit",
   "delete": "Şterge",
   "deleteItem": "Ștergeți elementul",
+  "deleteSavedSection": "Ștergeți {{name}}",
   "discardChanges": {
     "discardChanges": "Renunțați la modificările",
     "warning": "Această acțiune vă va elimina modificările locale. Nu poate fi anulat."
@@ -116,11 +119,14 @@
   "event": "Eveniment",
   "events": "Evenimente",
   "failedToCopyLayout": "Nu s-a putut copia aspectul.",
+  "failedToDeleteSavedSection": "Nu se poate șterge această secțiune salvată.",
+  "failedToInsertSavedSection": "Nu se poate introduce această secțiune.",
   "failedToPasteComponentInvalidData": "Lipirea eșuată: date ale componentelor nevalide.",
   "failedToPasteComponentPermissionDenied": "Lipirea eșuată: accesul la Clipboard este blocat. Activați permisiunile de inserare și încercați din nou.",
   "failedToPasteLayout": "Nu s-a inserat aspectul.",
   "failedToPasteLayoutInvalidData": "Lipirea eșuată: date de aspect nevalide.",
   "failedToPasteLayoutPermissionDenied": "Lipirea eșuată: accesul la Clipboard este blocat. Activați permisiunile de inserare și încercați din nou.",
+  "failedToSaveSection": "Nu se poate salva această secțiune.",
   "faq": "FAQ",
   "fields": {
     "accentColor": "Culoare de accent",
@@ -552,6 +558,10 @@
   "resolveErrorsInEditor": "Pentru a publica, rezolvați erorile evidențiate în editor",
   "restaurants": "Restaurante",
   "saturday": "sâmbătă",
+  "savedSectionName": "Numele secțiunii",
+  "savedSectionNameRequired": "Introduceți un nume de secțiune.",
+  "savedSectionUnavailable": "Această secțiune nu este disponibilă în acest aspect.",
+  "savedSections": "Secțiuni salvate",
   "schemaMarkup": "Schema Markup",
   "schemaMode": "Mod schemă",
   "search": "Căutare",

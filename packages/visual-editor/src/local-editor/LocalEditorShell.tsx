@@ -15,6 +15,7 @@ import { LocalEditorControls } from "./LocalEditorControls.tsx";
 import { LocalEditorNotice } from "./LocalEditorNotice.tsx";
 import { LocalEditorPreview } from "./LocalEditorPreview.tsx";
 import { installLocalEditorLocatorMocks } from "./locatorMocks.ts";
+import { SavedSectionsProvider } from "./savedSectionsStorage.tsx";
 import {
   buildEditorLocalDevOptions,
   buildLocalEditorDocumentRequestPath,
@@ -710,17 +711,19 @@ export const LocalEditorShell = ({
                     !generationEnvironment
                   }
                 >
-                  <Editor
-                    key={editorKey}
-                    document={streamDocument}
-                    componentRegistry={componentRegistry}
-                    localDev={true}
-                    localDevOptions={editorLocalDevOptions}
-                    forceThemeMode={selectedMode === "theme"}
-                    sectionLibraryMigrationRegistry={
-                      sectionLibraryMigrationRegistry
-                    }
-                  />
+                  <SavedSectionsProvider key={routePath} routePath={routePath}>
+                    <Editor
+                      key={editorKey}
+                      document={streamDocument}
+                      componentRegistry={componentRegistry}
+                      localDev={true}
+                      localDevOptions={editorLocalDevOptions}
+                      forceThemeMode={selectedMode === "theme"}
+                      sectionLibraryMigrationRegistry={
+                        sectionLibraryMigrationRegistry
+                      }
+                    />
+                  </SavedSectionsProvider>
                 </LayoutGenerationChatUiProvider>
               </LayoutGenerationChatContext.Provider>
             </SectionLibraryVisualEditorProvider>

@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Copier dans le presse-papiers",
-    "pasteFromClipboard": "Coller du presse-papiers"
+    "pasteFromClipboard": "Coller du presse-papiers",
+    "saveSection": "Enregistrer la section"
   },
   "addEntityField": "Ajouter un champ d'entité",
   "addImage": "Ajouter une image",
@@ -87,6 +88,7 @@
     "video": "Vidéo"
   },
   "confirm": "Confirmer",
+  "confirmDeleteSavedSection": "Supprimer \"{{name}}\" des sections enregistrées ?",
   "coordinate": "Coordonner",
   "copyLayout": "Copier la mise en page",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Défaut",
   "delete": "Supprimer",
   "deleteItem": "Supprimer",
+  "deleteSavedSection": "Supprimer {{name}}",
   "discardChanges": {
     "discardChanges": "Jeter les changements",
     "warning": "Cette action supprimera vos modifications locales. Il ne peut pas être défait."
@@ -116,11 +119,14 @@
   "event": "Événement",
   "events": "Événements",
   "failedToCopyLayout": "Échec de la copie de la mise en page.",
+  "failedToDeleteSavedSection": "Impossible de supprimer cette section enregistrée.",
+  "failedToInsertSavedSection": "Impossible d'insérer cette section.",
   "failedToPasteComponentInvalidData": "Échec du collage : données de composant non valides.",
   "failedToPasteComponentPermissionDenied": "Échec du collage : l'accès au Presse-papiers est bloqué. Activez les autorisations de collage et réessayez.",
   "failedToPasteLayout": "Échec du collage de la mise en page.",
   "failedToPasteLayoutInvalidData": "Échec du collage : données de mise en page non valides.",
   "failedToPasteLayoutPermissionDenied": "Échec du collage : l'accès au Presse-papiers est bloqué. Activez les autorisations de collage et réessayez.",
+  "failedToSaveSection": "Impossible d'enregistrer cette section.",
   "faq": "FAQ",
   "fields": {
     "accentColor": "Couleur d'accentuation",
@@ -552,6 +558,10 @@
   "resolveErrorsInEditor": "Pour publier, résolvez les erreurs mises en évidence dans l'éditeur",
   "restaurants": "Restaurants",
   "saturday": "Samedi",
+  "savedSectionName": "Nom de la section",
+  "savedSectionNameRequired": "Entrez un nom de section.",
+  "savedSectionUnavailable": "Cette section n'est pas disponible dans cette mise en page.",
+  "savedSections": "Sections enregistrées",
   "schemaMarkup": "Marquage du schéma",
   "schemaMode": "Mode de schéma",
   "search": "Recherche",

@@ -1,7 +1,8 @@
 {
   "actions": {
     "copyToClipboard": "Kopier til udklipsholder",
-    "pasteFromClipboard": "Indsæt fra udklipsholder"
+    "pasteFromClipboard": "Indsæt fra udklipsholder",
+    "saveSection": "Gem afsnit"
   },
   "addEntityField": "Tilføj entitetsfelt",
   "addImage": "Tilføj billede",
@@ -87,6 +88,7 @@
     "video": "Video"
   },
   "confirm": "Bekræfte",
+  "confirmDeleteSavedSection": "Vil du slette \"{{name}}\" fra gemte sektioner?",
   "coordinate": "Koordinere",
   "copyLayout": "Kopier layout",
   "ctaTypes": {
@@ -102,6 +104,7 @@
   "default": "Misligholdelse",
   "delete": "Slet",
   "deleteItem": "Slet vare",
+  "deleteSavedSection": "Slet {{name}}",
   "discardChanges": {
     "discardChanges": "Kasser ændringer",
     "warning": "Denne handling fjerner dine lokale ændringer. Det kan ikke fortrydes."
@@ -116,11 +119,14 @@
   "event": "Tilfælde",
   "events": "Begivenheder",
   "failedToCopyLayout": "Kunne ikke kopiere layout.",
+  "failedToDeleteSavedSection": "Kan ikke slette denne gemte sektion.",
+  "failedToInsertSavedSection": "Kan ikke indsætte dette afsnit.",
   "failedToPasteComponentInvalidData": "Kunne ikke indsætte: Ugyldige komponentdata.",
   "failedToPasteComponentPermissionDenied": "Kunne ikke indsætte: Udklipsholderadgang er blokeret. Aktiver indsættilladelser, og prøv igen.",
   "failedToPasteLayout": "Layoutet kunne ikke indsættes.",
   "failedToPasteLayoutInvalidData": "Kunne ikke indsætte: Ugyldige layoutdata.",
   "failedToPasteLayoutPermissionDenied": "Kunne ikke indsætte: Udklipsholderadgang er blokeret. Aktiver indsættilladelser, og prøv igen.",
+  "failedToSaveSection": "Kan ikke gemme denne sektion.",
   "faq": "FAQ",
   "fields": {
     "accentColor": "Accent farve",
@@ -540,6 +546,10 @@
   "resolveErrorsInEditor": "For at publicere skal du løse de fejl, der er fremhævet i editoren",
   "restaurants": "Restauranter",
   "saturday": "lørdag",
+  "savedSectionName": "Sektionsnavn",
+  "savedSectionNameRequired": "Indtast et sektionsnavn.",
+  "savedSectionUnavailable": "Denne sektion er ikke tilgængelig i dette layout.",
+  "savedSections": "Gemte sektioner",
   "schemaMarkup": "Skema markering",
   "schemaMode": "Skematilstand",
   "search": "Søge",

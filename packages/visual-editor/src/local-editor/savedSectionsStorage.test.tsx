@@ -1,0 +1,178 @@
+import { act, cleanup, renderHook } from "@testing-library/react";
+import React from "react";
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  SavedSectionsContext,
+  SavedSectionsProvider,
+} from "./savedSectionsStorage.tsx";
+
+const storagePrefix =
+  "visual-editor.local-editor.saved-sections.v1:%2Flocal-editor:";
+const wrapper = ({
+  children,
+}: {
+  children: React.ReactNode;
+}): React.ReactElement => (
+  <SavedSectionsProvider routePath="/local-editor">
+    {children}
+  </SavedSectionsProvider>
+);
+const useSavedSections = (): NonNullable<
+  React.ContextType<typeof SavedSectionsContext>
+> => React.useContext(SavedSectionsContext)!;
+
+afterEach((): void => {
+  cleanup();
+  vi.restoreAllMocks();
+  window.localStorage.clear();
+});
+
+it("when saving the same name twice then each snapshot has a persistent record", (): void => {
+  const { result, unmount } = renderHook(useSavedSections, { wrapper });
+  const component = {
+    type: "Box",
+    props: {
+      id: "box",
+      content: [
+        { type: "Heading", props: { id: "heading", text: "Original" } },
+      ],
+    },
+  };
+  act((): void => result.current.saveSection("  Section  ", component));
+  component.props.content[0].props.text = "Changed";
+  act((): void => result.current.saveSection("Section", component));
+
+  expect(result.current.sections).toEqual([
+    {
+      id: expect.any(String),
+      name: "Section",
+      component: {
+        type: "Box",
+        props: {
+          id: "box",
+          content: [
+            { type: "Heading", props: { id: "heading", text: "Original" } },
+          ],
+        },
+      },
+    },
+    { id: expect.any(String), name: "Section", component },
+  ]);
+  const savedSections = result.current.sections;
+  expect(savedSections[0].id).not.toBe(savedSections[1].id);
+  expect(Object.keys(window.localStorage)).toEqual(
+    savedSections.map(({ id }) => `${storagePrefix}${id}`)
+  );
+
+  unmount();
+  expect(
+    renderHook(useSavedSections, { wrapper }).result.current.sections
+  ).toEqual(savedSections);
+});
+
+it("when storage changes then only valid records from this route are loaded", (): void => {
+  window.localStorage.setItem(`${storagePrefix}malformed`, "{");
+  window.localStorage.setItem(
+    `${storagePrefix}mismatched`,
+    JSON.stringify({
+      id: "different",
+      name: "Malformed",
+      component: { type: "Box", props: { id: "box" } },
+    })
+  );
+  window.localStorage.setItem(
+    "visual-editor.local-editor.saved-sections.v1:%2Fother:remote",
+    JSON.stringify({
+      id: "remote",
+      name: "Other route",
+      component: { type: "Box", props: { id: "box" } },
+    })
+  );
+  const { result } = renderHook(useSavedSections, { wrapper });
+  expect(result.current.sections).toEqual([]);
+
+  const record = {
+    id: "remote",
+    name: "New tab",
+    component: { type: "Box", props: { id: "box" } },
+  };
+  const key = `${storagePrefix}remote`;
+  act((): void => {
+    window.localStorage.setItem(key, JSON.stringify(record));
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+  });
+  expect(result.current.sections).toEqual([record]);
+
+  act((): void => {
+    window.localStorage.clear();
+    window.dispatchEvent(new StorageEvent("storage", { key: null }));
+  });
+  expect(result.current.sections).toEqual([]);
+});
+
+it("when writing fails then the error reaches the caller and the list stays empty", (): void => {
+  const { result } = renderHook(useSavedSections, { wrapper });
+  const error = new DOMException(
+    "Storage quota exceeded",
+    "QuotaExceededError"
+  );
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation((): never => {
+    throw error;
+  });
+
+  expect((): void =>
+    result.current.saveSection("Section", {
+      type: "Box",
+      props: { id: "box" },
+    })
+  ).toThrow(
+    expect.objectContaining({ name: error.name, message: error.message })
+  );
+  expect(result.current.sections).toEqual([]);
+});
+
+it("when a section is deleted then only its record for this route is removed", (): void => {
+  const { result, unmount } = renderHook(useSavedSections, { wrapper });
+  act((): void => {
+    result.current.saveSection("Section", { type: "Box", props: { id: "a" } });
+    result.current.saveSection("Section", { type: "Box", props: { id: "b" } });
+  });
+  const [deleted, kept] = result.current.sections;
+  const otherRouteKey = `visual-editor.local-editor.saved-sections.v1:%2Fother:${deleted.id}`;
+  window.localStorage.setItem(otherRouteKey, JSON.stringify(deleted));
+
+  act((): void => result.current.deleteSection(deleted.id));
+
+  expect(result.current.sections).toEqual([kept]);
+  expect(
+    window.localStorage.getItem(`${storagePrefix}${deleted.id}`)
+  ).toBeNull();
+  expect(window.localStorage.getItem(otherRouteKey)).toBe(
+    JSON.stringify(deleted)
+  );
+
+  unmount();
+  expect(
+    renderHook(useSavedSections, { wrapper }).result.current.sections
+  ).toEqual([kept]);
+});
+
+it("when deletion fails then the error reaches the caller and the record stays in the list", (): void => {
+  const { result } = renderHook(useSavedSections, { wrapper });
+  act((): void =>
+    result.current.saveSection("Section", { type: "Box", props: { id: "box" } })
+  );
+  const [section] = result.current.sections;
+  const error = new DOMException("Storage is blocked", "SecurityError");
+  vi.spyOn(Storage.prototype, "removeItem").mockImplementation((): never => {
+    throw error;
+  });
+
+  expect((): void => result.current.deleteSection(section.id)).toThrow(
+    expect.objectContaining({ name: error.name, message: error.message })
+  );
+  expect(result.current.sections).toEqual([section]);
+  expect(window.localStorage.getItem(`${storagePrefix}${section.id}`)).toBe(
+    JSON.stringify(section)
+  );
+});
