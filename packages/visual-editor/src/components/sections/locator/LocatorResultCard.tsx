@@ -61,6 +61,7 @@ import {
   FaRegEnvelope,
 } from "react-icons/fa";
 import { useTemplateMetadata } from "../../../internal/hooks/useMessageReceivers.ts";
+import { useCtaTrackingLink } from "../../../internal/hooks/useCtaTrackingLink.ts";
 import { FieldTypeData } from "../../../internal/types/templateMetadata.ts";
 import {
   formatDistance,
@@ -971,6 +972,7 @@ export const LocatorResultCard = React.memo(
 
       return listingsLink || coordinateLink;
     })();
+    const directionsHref = useCtaTrackingLink(getDirectionsLink);
 
     return (
       <Background
@@ -1043,10 +1045,10 @@ export const LocatorResultCard = React.memo(
                             showCountry={props.address.showCountry}
                           />
                         </div>
-                        {getDirectionsLink &&
+                        {directionsHref &&
                           props.address.showGetDirectionsLink && (
                             <a
-                              href={getDirectionsLink}
+                              href={directionsHref}
                               target={
                                 props.address.openInNewTab
                                   ? "_blank"
