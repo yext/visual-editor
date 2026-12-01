@@ -59,8 +59,13 @@ export const resolveUrlTemplateOfChild = (
   relativePrefixToRoot?: string
 ): string => {
   // Merge the child profile with streamDocument metadata
-  streamDocument = mergeMeta(profile, streamDocument);
-  streamDocument = normalizeLocalesInObject(streamDocument);
+  const urlDocument = mergeMeta(profile, streamDocument);
+  // Layouts can be large and are not used for child URLs. mergeMeta creates a
+  // new metadata object, so removing the layout does not change either input.
+  if (urlDocument.__) {
+    delete urlDocument.__.layout;
+  }
+  streamDocument = normalizeLocalesInObject(urlDocument);
 
   for (const resolve of resolvers) {
     try {
