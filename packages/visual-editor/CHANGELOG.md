@@ -1,3 +1,15 @@
+#### 2.0.0-beta.15 (2026-12-01)
+
+##### Chores
+
+- layout assistant editing improvements ([#1399](https://github.com/yext/visual-editor/pull/1399)) ([0184ef1e](https://github.com/yext/visual-editor/commit/0184ef1ed2117bf4db83879301bb650028f1354e))
+
+##### New Features
+
+- remove layout from child url resolution ([#1402](https://github.com/yext/visual-editor/pull/1402)) ([98545e1f](https://github.com/yext/visual-editor/commit/98545e1ffb8ab5e8e89089f62920983af6fd861f))
+- pass tracking query params to CTA links ([#1401](https://github.com/yext/visual-editor/pull/1401)) ([1609330e](https://github.com/yext/visual-editor/commit/1609330eff1cf05587b4cee9fcad0aead1f5ad76))
+- add field for IncludeCount when dm_baseEntityCount exists ([#1397](https://github.com/yext/visual-editor/pull/1397)) ([0e2bf431](https://github.com/yext/visual-editor/commit/0e2bf431ef81dd73c75d5dab10dbd50aca70488d))
+
 #### 2.0.0-beta.14 (2026-11-20)
 
 ##### New Features
