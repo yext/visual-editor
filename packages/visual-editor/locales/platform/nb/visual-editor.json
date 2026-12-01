@@ -379,6 +379,7 @@
     "cancelledBeforeChanges": "Forespørselen ble kansellert før endringer ble tatt i bruk.",
     "checkDraftSaveStatus": "Sjekk lagringsstatus for utkast",
     "checkingRequirements": "Sjekker sidekrav …",
+    "clearSelectedContext": "Fjern den valgte komponenten fra chatten",
     "conversation": "Generasjonssamtale",
     "creatingIntentPage": "Oppretter intensjonsside ...",
     "currentPlugin": "Gjeldende plugin",
@@ -458,6 +459,8 @@
     "sectionsAppliedGenerating_one": "{{count}} seksjon brukt. Genererer layout …",
     "sectionsAppliedGenerating_other": "{{count}} seksjoner brukt. Genererer layout …",
     "sectionUpdated": "Oppdatert denne delen.",
+    "selectedComponent": "Valgt: {{label}}",
+    "selectedSection": "Valgt: Seksjon {{number}} > {{label}}",
     "send": "Sende",
     "status": {
       "applied": "Påført",

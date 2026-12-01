@@ -379,6 +379,7 @@
     "cancelledBeforeChanges": "Pieprasījums tika atcelts, pirms tika piemērotas izmaiņas.",
     "checkDraftSaveStatus": "Pārbaudiet melnraksta saglabāšanas statusu",
     "checkingRequirements": "Notiek lapas prasību pārbaude…",
+    "clearSelectedContext": "Noņemt atlasīto komponentu no tērzēšanas",
     "conversation": "Paaudžu saruna",
     "creatingIntentPage": "Notiek nolūka lapas izveide...",
     "currentPlugin": "Pašreizējais spraudnis",
@@ -462,6 +463,8 @@
     "sectionsAppliedGenerating_one": "Piemērota sadaļa {{count}}. Notiek izkārtojuma ģenerēšana…",
     "sectionsAppliedGenerating_other": "Lietotas {{count}} sadaļas. Notiek izkārtojuma ģenerēšana…",
     "sectionUpdated": "Atjaunināta šī sadaļa.",
+    "selectedComponent": "Atlasīts: {{label}}",
+    "selectedSection": "Atlasīts: Sadaļa {{number}} > {{label}}",
     "send": "Sūtīt",
     "status": {
       "applied": "Pielietots",

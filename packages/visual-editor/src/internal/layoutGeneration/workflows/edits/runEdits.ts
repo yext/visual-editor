@@ -50,7 +50,8 @@ export const runEdits = async ({
   onProgress: (progress: EditProgress) => void;
   onOutcome: (outcome: SectionTaskOutcome) => void;
 }) => {
-  const plan = await repairGenerationOutput(async (validationFeedback) => {
+  const requestPlan = async (validationFeedback?: string) => {
+    signal.throwIfAborted();
     if (active()) {
       onProgress({ phase: "planning", retrying: !!validationFeedback });
     }
@@ -70,8 +71,32 @@ export const runEdits = async ({
     } catch (cause) {
       throw new GenerationError(String(cause), true);
     }
-    return event.plan;
-  });
+    return event;
+  };
+
+  let fallback: SectionEditPlan | undefined;
+  let plan: SectionEditPlan;
+  try {
+    plan = await repairGenerationOutput(async (validationFeedback) => {
+      const event = await requestPlan(validationFeedback);
+      if (event.replanFeedback && !validationFeedback) {
+        fallback = event.plan;
+        throw new GenerationError(event.replanFeedback, true);
+      }
+      return event.plan;
+    });
+  } catch (error) {
+    signal.throwIfAborted();
+    if (
+      !fallback ||
+      !(error instanceof GenerationError) ||
+      !error.retryable ||
+      error.transport
+    ) {
+      throw error;
+    }
+    plan = fallback;
+  }
   if (!active()) {
     return;
   }

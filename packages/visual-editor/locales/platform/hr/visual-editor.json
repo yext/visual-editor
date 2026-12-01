@@ -380,6 +380,7 @@
     "cancelledBeforeChanges": "Zahtjev je otkazan prije nego što su promjene primijenjene.",
     "checkDraftSaveStatus": "Provjerite status spremanja nacrta",
     "checkingRequirements": "Provjera zahtjeva stranice...",
+    "clearSelectedContext": "Ukloni odabranu komponentu iz razgovora",
     "conversation": "Generacijski razgovor",
     "creatingIntentPage": "Izrada stranice s namjerom...",
     "currentPlugin": "Trenutačni dodatak",
@@ -466,6 +467,8 @@
     "sectionsAppliedGenerating_few": "{{count}} odjeljaka primijenjeno. Generiranje izgleda...",
     "sectionsAppliedGenerating_other": "{{count}} odjeljaka primijenjeno. Generiranje izgleda...",
     "sectionUpdated": "Ažurirao ovaj odjeljak.",
+    "selectedComponent": "Odabir: {{label}}",
+    "selectedSection": "Odabir: Odjeljak {{number}} > {{label}}",
     "send": "Poslati",
     "status": {
       "applied": "Primijenjeno",

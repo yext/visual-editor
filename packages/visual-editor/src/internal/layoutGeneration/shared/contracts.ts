@@ -54,6 +54,8 @@ type RequestContext = {
   messages: ConversationMessage[];
   /** The latest canvas data for this request. */
   currentData: Content;
+  /** The component included as editor context for the current manual turn. */
+  selectedComponentId?: string | null;
   /** Bounded validation feedback for one repair attempt. */
   validationFeedback?: string;
 };
@@ -94,7 +96,7 @@ export type GenerationResult =
   | { type: "fullPageUpdated"; text: string; result: FullPageUpdateResult }
   | { type: "prepared"; preparation: GenerationPreparation }
   | { type: "accepted"; text: string; spec: { content: any[] } | null }
-  | { type: "planned"; plan: SectionEditPlan }
+  | { type: "planned"; plan: SectionEditPlan; replanFeedback?: string }
   | { type: "section-result"; result: SectionEditResult };
 
 /** A turn supplies execution and cancellation without depending on a transport. */

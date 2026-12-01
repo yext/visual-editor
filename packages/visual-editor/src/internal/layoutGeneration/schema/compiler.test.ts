@@ -270,3 +270,43 @@ it("compacts authored style overrides on six composed cards", () => {
   input.props.content[0].props.spacing = [{ key: "unknown", value: "2rem" }];
   expect(section.wire.safeParse(input).success).toBe(false);
 });
+
+it("offers scoped defaults only when their entire subtree is allowed", () => {
+  const child = { type: "Text", props: { text: "Default" } };
+  const group = z.object({ children: z.array(z.unknown()) });
+  const catalog = createPuckGenerationCatalog({
+    Container: {
+      fields: {
+        group: {
+          type: "object",
+          objectFields: { children: { type: "slot", allow: ["Text"] } },
+        },
+      },
+      layoutGenerationMetadata: {
+        props: z.object({ group: group.default({ children: [child] }) }),
+      },
+    },
+    Text: {
+      nestedOnly: true,
+      fields: { text: { type: "text" } },
+    },
+  });
+  const compiler = createGenerationSchemaCompiler(catalog, ["en"], "insert");
+  const empty = compiler.scopedElement("Container", new Set());
+  const allowed = compiler.scopedElement("Container", new Set(["Text"]));
+  const insertion = (group: unknown) => ({
+    type: "Container",
+    props: { group },
+  });
+  const groupDefault = insertion({ $default: true });
+  const slotDefault = insertion({ children: { $default: true } });
+
+  expect(empty.wire.safeParse(groupDefault).success).toBe(false);
+  expect(empty.wire.safeParse(slotDefault).success).toBe(false);
+  expect(empty.wire.safeParse(insertion({ children: [] })).success).toBe(true);
+  expect(allowed.wire.safeParse(groupDefault).success).toBe(true);
+  expect(allowed.wire.safeParse(slotDefault).success).toBe(true);
+  expect(allowed.apply(slotDefault, undefined)).toEqual(
+    insertion({ children: [child] })
+  );
+});

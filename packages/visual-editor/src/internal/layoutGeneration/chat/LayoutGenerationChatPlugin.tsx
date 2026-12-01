@@ -15,7 +15,11 @@ const LayoutGenerationChatPanel = () => {
       puck.appState.ui.plugin.current === layoutGenerationChatPluginName &&
       puck.appState.ui.leftSideBarVisible
   );
-  return ui ? <LayoutGenerationChat {...ui} active={active} /> : <></>;
+  return ui ? (
+    <LayoutGenerationChat {...ui} active={active} showEditorSelection />
+  ) : (
+    <></>
+  );
 };
 
 // Stable identity prevents streaming updates from remounting the panel.

@@ -5,7 +5,10 @@ import { useDocument } from "../../hooks/useDocument.tsx";
 import { isDeepEqual } from "../../utils/deepEqual.ts";
 import { DevLogger } from "../../utils/devLogger.ts";
 import { LayoutGenerationChatBridge } from "../layoutGeneration/chat/LayoutGenerationChatBridge.tsx";
-import { LayoutGenerationChatUiContext } from "../layoutGeneration/chat/contexts.tsx";
+import {
+  LayoutGenerationChatContext,
+  LayoutGenerationChatUiContext,
+} from "../layoutGeneration/chat/contexts.tsx";
 import { IntentPageGenerationChatContext } from "../layoutGeneration/chat/useIntentPageGeneration.ts";
 import { synchronizeManualCardSlots } from "../layoutGeneration/shared/synchronizeManualCardSlots.ts";
 import { ValidationReporters } from "../puck/components/ValidationReporters.tsx";
@@ -19,8 +22,10 @@ export const LayoutPreviewOverride = ({
 }: {
   children: React.ReactNode;
 }) => {
+  const getPuck = useGetPuck();
   const intent = React.useContext(IntentPageGenerationChatContext);
   const ui = React.useContext(LayoutGenerationChatUiContext);
+  const canvas = React.useContext(LayoutGenerationChatContext);
   const hidePreview =
     ui?.chat.isPlanningIntentPage ||
     (intent?.eligible &&
@@ -40,7 +45,17 @@ export const LayoutPreviewOverride = ({
   return (
     <div
       hidden={!!hidePreview}
-      onClickCapture={preventLinkNavigation}
+      onClickCapture={(event) => {
+        preventLinkNavigation(event);
+        const target = event.target as Element;
+        if (
+          canvas &&
+          target.closest?.("[data-puck-component]") &&
+          getPuck().appState.ui.previewMode === "edit"
+        ) {
+          canvas.restoreSelectionContext();
+        }
+      }}
       onAuxClickCapture={preventLinkNavigation}
       style={{ display: hidePreview ? "none" : "contents" }}
     >

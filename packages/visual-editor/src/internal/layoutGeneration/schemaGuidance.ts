@@ -2,6 +2,9 @@
 export const translationModeGuidance =
   "Use translate only with an explicit translation request or approval; otherwise use defaultOnly. defaultOnly changes fallback text and preserves every saved locale override, including copies of the old fallback. translate may update current layout locales only; preserve overrides outside them.";
 
+export const editorSelectionGuidance =
+  "Use the selected component to resolve ambiguous references. Use its containing section for section-level changes. Follow explicit requests that target a different component or require page-wide changes.";
+
 export const planningDescriptions = {
   reply:
     "User-facing reply addressed directly to you, not an internal summary about the user. Explain unsupported requests without claiming changes were applied.",

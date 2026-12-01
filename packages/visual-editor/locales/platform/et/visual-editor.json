@@ -379,6 +379,7 @@
     "cancelledBeforeChanges": "Taotlus tühistati enne muudatuste rakendamist.",
     "checkDraftSaveStatus": "Kontrollige mustandi salvestamise olekut",
     "checkingRequirements": "Lehe nõuete kontrollimine…",
+    "clearSelectedContext": "Eemalda valitud komponent vestlusest",
     "conversation": "Põlvkonna vestlus",
     "creatingIntentPage": "Kavatsuste lehe loomine...",
     "currentPlugin": "Praegune pistikprogramm",
@@ -458,6 +459,8 @@
     "sectionsAppliedGenerating_one": "{{count}} jaotis on rakendatud. Paigutuse genereerimine…",
     "sectionsAppliedGenerating_other": "{{count}} jaotised on rakendatud. Paigutuse genereerimine…",
     "sectionUpdated": "Uuendas seda jaotist.",
+    "selectedComponent": "Valitud: {{label}}",
+    "selectedSection": "Valitud: Jaotis {{number}} > {{label}}",
     "send": "Saada",
     "status": {
       "applied": "Rakendatud",

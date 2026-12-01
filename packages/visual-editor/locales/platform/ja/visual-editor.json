@@ -379,6 +379,7 @@
     "cancelledBeforeChanges": "変更が適用される前にリクエストがキャンセルされました。",
     "checkDraftSaveStatus": "下書きの保存ステータスを確認する",
     "checkingRequirements": "ページ要件を確認しています…",
+    "clearSelectedContext": "選択したコンポーネントをチャットから削除",
     "conversation": "世代間の会話",
     "creatingIntentPage": "インテント ページを作成しています...",
     "currentPlugin": "現在のプラグイン",
@@ -458,6 +459,8 @@
     "sectionsAppliedGenerating_one": "{{count}} セクションが適用されました。レイアウトを生成中…",
     "sectionsAppliedGenerating_other": "{{count}} セクションが適用されました。レイアウトを生成中…",
     "sectionUpdated": "このセクションを更新しました。",
+    "selectedComponent": "選択中：{{label}}",
+    "selectedSection": "選択中：セクション {{number}} > {{label}}",
     "send": "送信",
     "status": {
       "applied": "適用済み",

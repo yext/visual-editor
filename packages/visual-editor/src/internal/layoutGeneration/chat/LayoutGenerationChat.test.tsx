@@ -16,6 +16,7 @@ import {
   ChatHarness,
   chatConfig,
   generatedContent,
+  layout,
   openChat,
 } from "../testing/chatFixtures.tsx";
 import {
@@ -25,7 +26,10 @@ import {
 import { slottedFixture } from "../testing/slottedFixtures.ts";
 import { executeGeneration } from "../transport/executeGeneration.ts";
 import { LayoutGenerationChatCanvas } from "./LayoutGenerationChatCanvas.ts";
-import { LayoutGenerationChatUiContext } from "./contexts.tsx";
+import {
+  LayoutGenerationChatContext,
+  LayoutGenerationChatUiContext,
+} from "./contexts.tsx";
 
 vi.mock("../transport/executeGeneration.ts", () => ({
   executeGeneration: vi.fn(),
@@ -54,6 +58,90 @@ const submit = async () => {
   );
 };
 afterEach(() => vi.unstubAllGlobals());
+
+it("uses the visible selection at send time and restores dismissed context on a canvas click", async () => {
+  const respond = vi.fn(async (_request): Promise<GenerationResult> => ({
+    type: "planned",
+    plan: {
+      intent: "conversation",
+      text: "Response",
+      clarification: null,
+      globalStyleGuidance: null,
+      limitations: null,
+      sharedIntent: "",
+      tasks: [],
+    },
+  }));
+  stubGenerationExecutor(respond);
+  const data = layout();
+  data.content[0].props.content.push({
+    type: "Group",
+    props: {
+      id: "group",
+      content: [{ type: "Heading", props: { id: "nested", text: "Nested" } }],
+    },
+  });
+  let canvas!: LayoutGenerationChatCanvas;
+  const Capture = () => {
+    canvas = React.useContext(LayoutGenerationChatContext)!;
+    return null;
+  };
+  render(
+    <ChatHarness
+      initialData={data}
+      config={{
+        components: {
+          ...chatConfig.components,
+          Group: { ...chatConfig.components.MainContent, label: "Group" },
+        },
+      }}
+    >
+      <Capture />
+    </ChatHarness>
+  );
+  openChat();
+  const transcript = within(
+    screen.getByRole("log", { name: "Generation conversation" })
+  );
+  const label = "Selected: Section 2 > Heading";
+  const selectNested = () =>
+    fireEvent.click(screen.getByText("Nested", { selector: "h2" }));
+  const send = (text: string) => {
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Describe what you want" }),
+      { target: { value: text } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  };
+
+  selectNested();
+  expect(screen.getByText(label)).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Clear selected component from chat" })
+  );
+  expect(screen.queryByText(label)).toBeNull();
+  expect(canvas.selectedComponentId).toBe("nested");
+  send("Help me choose");
+  await screen.findByText("Response");
+  expect(respond.mock.calls[0][0]).toMatchObject({ selectedComponentId: null });
+  expect(transcript.queryByText(/^Selected:/)).toBeNull();
+
+  selectNested();
+  expect(screen.getByText(label)).toBeTruthy();
+  send("Update this heading");
+  fireEvent.click(screen.getByText("Original", { selector: "h2" }));
+  expect(screen.getByText("Selected: Section 1 > Heading")).toBeTruthy();
+  await waitFor(() =>
+    expect(transcript.getAllByText("Response")).toHaveLength(2)
+  );
+  expect(respond.mock.calls[1][0]).toMatchObject({
+    selectedComponentId: "nested",
+  });
+  expect(transcript.getByText(label).parentElement?.textContent).toContain(
+    "Update this heading"
+  );
+  expect(transcript.queryByText("Selected: Section 1 > Heading")).toBeNull();
+});
 
 describe("strict generation in the editor", () => {
   it("reports browser resolver errors with the candidate and generation correlation", async () => {

@@ -82,7 +82,7 @@ describe("section edits through the Puck bridge", () => {
     expect(screen.getByText("Second applied")).toBeTruthy();
   });
 
-  it("reads selected descendants before commits clear selection and labels repeated sections by position", async () => {
+  it("preserves the latest selection by Id through reorders and clears it on removal", async () => {
     const { canvas, puck } = await mountEditor();
     await act(async () =>
       puck().dispatch({
@@ -95,12 +95,39 @@ describe("section edits through the Puck bridge", () => {
       heading: "Section 1 · Heading",
       second: "Section 2 · Heading",
     });
-    const selected = canvas.selectedComponentId;
     canvas.begin();
-    const edit = task("first");
-    await act(async () => canvas.commitSection(edit, result(edit, "Applied")));
+    await act(async () =>
+      puck().dispatch({
+        type: "setUi",
+        ui: { itemSelector: { zone: "main:content", index: 0 } },
+      })
+    );
+    canvas.dismissSelection();
+    const reorder = {
+      kind: "reorder",
+      componentId: "heading",
+      anchor: { position: "end" },
+    } as const;
+    await act(async () => {
+      await canvas.commitSection(
+        { ...task("reorder"), structuralOperations: [reorder] },
+        { taskId: "reorder", sectionId: "heading", operations: [reorder] }
+      );
+    });
+    expect(canvas.selectedComponentId).toBe("heading");
+    expect(canvas.chatSelectedComponentId).toBeNull();
+    expect(puck().appState.ui.itemSelector).toEqual({
+      zone: "main:content",
+      index: 1,
+    });
+    const remove = { kind: "remove", componentId: "heading" } as const;
+    await act(async () => {
+      await canvas.commitSection(
+        { ...task("remove"), structuralOperations: [remove] },
+        { taskId: "remove", sectionId: "heading", operations: [remove] }
+      );
+    });
     expect(canvas.selectedComponentId).toBeNull();
-    expect(selected).toBe("second");
     canvas.finish();
   });
 

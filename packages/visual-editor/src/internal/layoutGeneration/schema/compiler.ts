@@ -2,17 +2,23 @@ import type { Fields } from "@puckeditor/core";
 import { z } from "zod";
 import { getColorGenerationSchema } from "../../../utils/layoutGenerationSchemas/colorFieldSchemas.ts";
 import type { PuckGenerationCatalog } from "../../../utils/createPuckGenerationCatalog.ts";
+import { isPlainObject } from "../../utils/isPlainObject.ts";
 import { unwrapZodSchema as unwrap } from "../../utils/unwrapZodSchema.ts";
 import {
+  authoredValue,
   clone,
   permitted,
   type SavedComponent,
+  walkAuthored,
 } from "../shared/authoredValues.ts";
 import {
   isRichTextSchema,
   localizedTextSchema,
 } from "../shared/localizedText.ts";
-import { isLinkedSource } from "../shared/slottedItemSource.ts";
+import {
+  isLinkedSource,
+  prepareSlottedSource,
+} from "../shared/slottedItemSource.ts";
 import { exportGenerationSchema } from "./strictSchema.ts";
 import { getEntityGenerationSchema } from "./inferGenerationSchema.ts";
 
@@ -41,6 +47,11 @@ export const createGenerationSchemaCompiler = (
   const defaultMarker = z.strictObject({ $default: z.literal(true) });
   const unsetMarker = z.strictObject({ $unset: z.literal(true) });
   const nodes = new Map<string, SchemaNode>();
+  const scopedNodes = new WeakMap<
+    ReadonlySet<string>,
+    Map<string, SchemaNode>
+  >();
+  const componentNames = new Set<string>();
   // Component boundaries must remain references even when a child occurs once.
   // Otherwise valid nested cards can exceed the provider's inline depth limit.
   const schemaMetadata = z.registry<Record<string, any>>();
@@ -149,21 +160,78 @@ export const createGenerationSchemaCompiler = (
       );
     return false;
   };
+  const allowsDefaultDescendants = (
+    defaults: unknown,
+    schema: z.ZodType,
+    field: Fields[string] | undefined,
+    path: string,
+    descendantTypes: ReadonlySet<string>
+  ): boolean => {
+    try {
+      authoredValue(defaults, schema, field, path, (items) => {
+        walkAuthored(catalog, { content: clone(items) }, ({ component }) => {
+          if (!descendantTypes.has(component.type)) {
+            fail(
+              path,
+              "default contains a descendant outside the insertion scope"
+            );
+          }
+          prepareSlottedSource(component, components[component.type], false);
+        });
+        return items;
+      });
+      return true;
+    } catch {
+      // Defaults outside the scope or incomplete defaults need explicit values.
+      return false;
+    }
+  };
   const value = (
     schema: z.ZodType,
     path: string,
     field?: Fields[string],
     defaults?: any,
     markers = true,
-    textContent = false
+    textContent = false,
+    descendantTypes?: ReadonlySet<string>,
+    explicitCardSlotsPath?: string
   ): SchemaNode => {
     checks(schema, path);
     const native = unwrap(schema);
+    const parsedDefault = markers ? schema.safeParse(undefined) : undefined;
+    const fallback = parsedDefault?.success ? parsedDefault.data : undefined;
+    // In scoped insertions, a parent schema default also supplies the baseline
+    // for child markers.
+    if (descendantTypes && defaults === undefined) {
+      defaults = fallback;
+    }
+    const requiresExplicitCards =
+      explicitCardSlotsPath !== undefined &&
+      (path === explicitCardSlotsPath ||
+        path === `${explicitCardSlotsPath}.CardSlot`);
+    const allowedDefaults =
+      !requiresExplicitCards &&
+      (!descendantTypes ||
+        allowsDefaultDescendants(
+          defaults,
+          schema,
+          field,
+          path,
+          descendantTypes
+        ));
     const colorSchema = getColorGenerationSchema(native);
     const entitySchema = getEntityGenerationSchema(native);
     let child: SchemaNode;
     if (entitySchema) {
-      child = value(entitySchema, path, field, defaults, false, textContent);
+      child = value(
+        entitySchema,
+        path,
+        field,
+        defaults,
+        false,
+        textContent,
+        descendantTypes
+      );
     } else if (colorSchema) {
       const generated = value(colorSchema, path, undefined, undefined, false);
       child = {
@@ -194,9 +262,10 @@ export const createGenerationSchemaCompiler = (
           (name) =>
             components[name].generation &&
             permitted(name, field) &&
-            (mode === "create" || name !== "MainContent")
+            (mode === "create" || name !== "MainContent") &&
+            (!descendantTypes || descendantTypes.has(name))
         )
-        .map(element);
+        .map((name) => element(name, descendantTypes));
       if (!alternatives.length && !array.safeParse([]).success) {
         fail(path, "required slot has no allowed component contracts");
       }
@@ -214,7 +283,7 @@ export const createGenerationSchemaCompiler = (
                   (template: SavedComponent) => template.type === item.type
                 )
               : [];
-            return element(item.type).apply(
+            return element(item.type, descendantTypes).apply(
               item,
               mode === "create" && templates.length === 1
                 ? templates[0]
@@ -246,7 +315,9 @@ export const createGenerationSchemaCompiler = (
                 true,
                 textContent ||
                   richText ||
-                  (!!localized && key !== "hasLocalizedValue")
+                  (!!localized && key !== "hasLocalizedValue"),
+                descendantTypes,
+                explicitCardSlotsPath
               ),
         ])
       );
@@ -255,6 +326,7 @@ export const createGenerationSchemaCompiler = (
         mode === "insert" &&
         markers &&
         field?.generation?.sparseInsertion === true &&
+        allowedDefaults &&
         entries.length > 0 &&
         !native.def.catchall &&
         Object.values(native.shape).every(
@@ -333,7 +405,8 @@ export const createGenerationSchemaCompiler = (
           : undefined,
         undefined,
         mode === "create",
-        textContent
+        textContent,
+        descendantTypes
       );
       child = {
         wire: native.clone({ ...native.def, element: item.wire } as any),
@@ -354,7 +427,8 @@ export const createGenerationSchemaCompiler = (
           field,
           defaults,
           true,
-          textContent || textUnion
+          textContent || textUnion,
+          descendantTypes
         ),
       }));
       child = {
@@ -412,17 +486,17 @@ export const createGenerationSchemaCompiler = (
     if (!markers) {
       return { ...child, wire: describe(child.wire, schema) };
     }
-    const parsedDefault = schema.safeParse(undefined);
-    const fallback = parsedDefault.success ? parsedDefault.data : undefined;
     const modes = [child.wire];
-    const hasDefault = defaults !== undefined || fallback !== undefined;
+    const hasDefault =
+      allowedDefaults && (defaults !== undefined || fallback !== undefined);
     const explicitContent =
       options.requireExplicitContent &&
       (textContent || containsContent(schema, field));
     if (hasDefault && !explicitContent) {
       modes.push(defaultMarker);
     }
-    if (parsedDefault.success) {
+    const canUnset = parsedDefault?.success && !requiresExplicitCards;
+    if (canUnset) {
       modes.push(unsetMarker);
     }
     return {
@@ -435,16 +509,25 @@ export const createGenerationSchemaCompiler = (
           }
           return clone(selected);
         }
-        if (parsedDefault.success && unsetMarker.safeParse(input).success) {
+        if (canUnset && unsetMarker.safeParse(input).success) {
           return undefined;
         }
         return child.apply(input, baseline === undefined ? fallback : baseline);
       },
     };
   };
-  const element = (name: string): SchemaNode => {
-    if (nodes.has(name)) {
-      return nodes.get(name)!;
+  const element = (
+    name: string,
+    descendantTypes?: ReadonlySet<string>
+  ): SchemaNode => {
+    let cache = nodes;
+    if (descendantTypes) {
+      cache = scopedNodes.get(descendantTypes) ?? new Map<string, SchemaNode>();
+      scopedNodes.set(descendantTypes, cache);
+    }
+    const cached = cache.get(name);
+    if (cached) {
+      return cached;
     }
     const config = components[name];
     if (!config?.generation) {
@@ -455,7 +538,8 @@ export const createGenerationSchemaCompiler = (
       wire: z.lazy(() => node.wire),
       apply: (input, baseline) => node.apply(input, baseline),
     };
-    nodes.set(name, lazy);
+    cache.set(name, lazy);
+    componentNames.add(name);
     if (
       Object.keys(config.generation!.props.shape).some((key) =>
         ["id", "puck", "readOnly"].includes(key)
@@ -463,11 +547,45 @@ export const createGenerationSchemaCompiler = (
     ) {
       fail(name, "contract declares editor-owned metadata");
     }
+    let explicitCardSlotsPath: string | undefined;
+    if (descendantTypes && config.generation!.slottedItemSource) {
+      // An explicit data field can switch to manual mode, where an inherited
+      // empty CardSlot can seed cards from the wrapper's defaults.
+      const defaults = clone(config.defaultProps ?? {});
+      const data = isPlainObject(defaults.data) ? defaults.data : {};
+      const slots = isPlainObject(defaults.slots) ? defaults.slots : {};
+      const manualDefault = {
+        type: name,
+        props: {
+          ...defaults,
+          data: { ...data, constantValueEnabled: true },
+          slots: {
+            CardSlot: Array.isArray(slots.CardSlot) ? slots.CardSlot : [],
+          },
+        },
+      };
+      prepareSlottedSource(manualDefault, config, false);
+      if (
+        !allowsDefaultDescendants(
+          manualDefault.props.slots,
+          config.generation!.props.shape.slots,
+          config.fields?.slots,
+          `${name}.slots`,
+          descendantTypes
+        )
+      ) {
+        explicitCardSlotsPath = `${name}.slots`;
+      }
+    }
     const props = value(
       config.generation!.props,
       name,
       { type: "object", objectFields: config.fields ?? {} },
-      config.defaultProps
+      config.defaultProps,
+      true,
+      false,
+      descendantTypes,
+      explicitCardSlotsPath
     );
     // Props themselves are always an authored object; markers apply to its fields.
     const propsWire =
@@ -514,13 +632,15 @@ export const createGenerationSchemaCompiler = (
       usesSparseInsertions
     );
   return {
-    element,
+    element: (name: string) => element(name),
+    scopedElement: element,
     value,
     shapeFor,
     checks,
     union,
     exportSchema,
     nodes,
+    componentNames,
     explicitCardLists,
   };
 };

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { unwrapZodSchema as unwrap } from "../../../utils/unwrapZodSchema.ts";
 import type { PuckGenerationCatalog } from "../../../../utils/createPuckGenerationCatalog.ts";
 import {
+  editorSelectionGuidance,
   planningDescriptions,
   translationModeGuidance,
 } from "../../schemaGuidance.ts";
@@ -201,15 +202,26 @@ export const compileEditPlanningSchema = (
         "Explain the concrete structural prerequisite or the user-requested condition that requires this task to succeed. Task order and topical similarity are not prerequisites."
       ),
   });
+  const [insert, remove, reorder] =
+    sectionEditTaskSchema.shape.structuralOperations.element.options;
+  const wireInsert = insert.extend({
+    descendantTypes: z
+      .array(z.string().trim().min(1))
+      .nullable()
+      .describe(
+        "List every component type needed anywhere inside this new component, excluding the root unless it is also used as a descendant. Use [] for a leaf or empty container. For a Box image overlay containing a Heading and Paragraph, use [Heading, Paragraph]. Include types needed by required slots. Use null only for complex reusable sections whose descendant types cannot be fully planned."
+      ),
+  });
   const justifiedTask = wireTask.extend({
+    structuralOperations: z
+      .array(z.union([wireInsert, remove, reorder]))
+      .describe(sectionEditTaskSchema.shape.structuralOperations.description!),
     dependsOn: z
       .array(dependency)
       .describe(
         "Default to []. Each entry requires successful application, and failure skips this task. Use only for a structural prerequisite or an explicitly requested conditional replacement."
       ),
   });
-  const [insert] =
-    sectionEditTaskSchema.shape.structuralOperations.element.options;
   const wireResponseSchema = responseSchema.omit({ tasks: true }).extend({
     existingTasks: z.strictObject(
       Object.fromEntries(
@@ -231,7 +243,7 @@ export const compileEditPlanningSchema = (
     newSections: z.array(
       justifiedTask.extend({
         targetComponentIds: z.array(z.string()).max(0),
-        structuralOperations: z.array(insert).length(1),
+        structuralOperations: z.array(wireInsert).length(1),
         generateContent: z.literal(true),
       })
     ),
@@ -253,6 +265,9 @@ export const compileEditPlanningSchema = (
         })
       ),
       inventory: wireInventory,
+      ...(inventory.selectedComponentId && {
+        editorSelectionGuidance,
+      }),
       capabilities,
       authoredPaths,
       authoredPathLookup:
@@ -271,6 +286,23 @@ export const compileEditPlanningSchema = (
       const { existingTasks, newSections, ...reply } = wireResponseSchema.parse(
         JSON.parse(text)
       );
+      const decodeTask = (
+        task:
+          | NonNullable<(typeof existingTasks)[string]>
+          | (typeof newSections)[number]
+      ) => ({
+        ...task,
+        structuralOperations: task.structuralOperations.map((operation) => {
+          if (operation.kind !== "insert") {
+            return operation;
+          }
+          const { descendantTypes, ...insertion } = operation;
+          return descendantTypes === null
+            ? insertion
+            : { ...insertion, descendantTypes };
+        }),
+        dependsOn: task.dependsOn.map((dependency) => dependency.taskId),
+      });
       const parsed = responseSchema.parse(
         ids.references(
           {
@@ -280,21 +312,15 @@ export const compileEditPlanningSchema = (
                 task
                   ? [
                       {
-                        ...task,
+                        ...decodeTask(task),
                         sectionId,
-                        dependsOn: task.dependsOn.map(
-                          (dependency) => dependency.taskId
-                        ),
                       },
                     ]
                   : []
               ),
               ...newSections.map((task) => ({
-                ...task,
+                ...decodeTask(task),
                 sectionId: null,
-                dependsOn: task.dependsOn.map(
-                  (dependency) => dependency.taskId
-                ),
               })),
             ],
           },

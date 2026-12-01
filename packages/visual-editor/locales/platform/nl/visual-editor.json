@@ -379,6 +379,7 @@
     "cancelledBeforeChanges": "Verzoek geannuleerd voordat er wijzigingen waren toegepast.",
     "checkDraftSaveStatus": "Controleer de conceptopslagstatus",
     "checkingRequirements": "Paginavereisten controleren...",
+    "clearSelectedContext": "Verwijder het geselecteerde onderdeel uit de chat",
     "conversation": "Generatie gesprek",
     "creatingIntentPage": "Intentiepagina maken...",
     "currentPlugin": "Huidige plug-in",
@@ -458,6 +459,8 @@
     "sectionsAppliedGenerating_one": "{{count}} sectie toegepast. Lay-out genereren…",
     "sectionsAppliedGenerating_other": "{{count}} secties toegepast. Lay-out genereren…",
     "sectionUpdated": "Deze sectie bijgewerkt.",
+    "selectedComponent": "Geselecteerd: {{label}}",
+    "selectedSection": "Geselecteerd: Sectie {{number}} > {{label}}",
     "send": "Versturen",
     "status": {
       "applied": "Toegepast",

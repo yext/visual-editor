@@ -381,6 +381,7 @@
     "cancelledBeforeChanges": "Užklausa atšaukta prieš taikant pakeitimus.",
     "checkDraftSaveStatus": "Patikrinkite juodraščio išsaugojimo būseną",
     "checkingRequirements": "Tikrinami puslapio reikalavimai…",
+    "clearSelectedContext": "Pašalinti pasirinktą komponentą iš pokalbio",
     "conversation": "Kartos pokalbis",
     "creatingIntentPage": "Kuriamas tikslo puslapis...",
     "currentPlugin": "Dabartinis papildinys",
@@ -474,6 +475,8 @@
     "sectionsAppliedGenerating_many": "{{count}} skyriai pritaikyti. Generuojamas išdėstymas…",
     "sectionsAppliedGenerating_other": "{{count}} skyriai pritaikyti. Generuojamas išdėstymas…",
     "sectionUpdated": "Atnaujinta ši skiltis.",
+    "selectedComponent": "Pasirinkta: {{label}}",
+    "selectedSection": "Pasirinkta: {{number}} skyrius > {{label}}",
     "send": "Siųsti",
     "status": {
       "applied": "Taikoma",

@@ -17,6 +17,7 @@ const insertPlanSchema = z.strictObject({
   kind: z.literal("insert"),
   insertionKey: id,
   componentType: id,
+  descendantTypes: z.array(id).optional(),
   collection: collectionSchema,
   anchor: anchorSchema,
 });

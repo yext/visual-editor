@@ -379,6 +379,7 @@
     "cancelledBeforeChanges": "A kérést a módosítások alkalmazása előtt törölték.",
     "checkDraftSaveStatus": "Ellenőrizze a vázlat mentési állapotát",
     "checkingRequirements": "Oldalkövetelmények ellenőrzése…",
+    "clearSelectedContext": "A kijelölt komponens eltávolítása a csevegésből",
     "conversation": "Generációs beszélgetés",
     "creatingIntentPage": "Szándékoldal létrehozása...",
     "currentPlugin": "Jelenlegi bővítmény",
@@ -458,6 +459,8 @@
     "sectionsAppliedGenerating_one": "{{count}} section applied. Elrendezés generálása…",
     "sectionsAppliedGenerating_other": "{{count}} szakaszok alkalmazva. Elrendezés generálása…",
     "sectionUpdated": "Frissítette ezt a részt.",
+    "selectedComponent": "Kijelölve: {{label}}",
+    "selectedSection": "Kijelölve: {{number}} szakasz > {{label}}",
     "send": "Elküld",
     "status": {
       "applied": "Alkalmazott",

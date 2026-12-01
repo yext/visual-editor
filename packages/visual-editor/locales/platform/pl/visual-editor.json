@@ -381,6 +381,7 @@
     "cancelledBeforeChanges": "Żądanie anulowane przed zastosowaniem jakichkolwiek zmian.",
     "checkDraftSaveStatus": "Sprawdź stan zapisania wersji roboczej",
     "checkingRequirements": "Sprawdzam wymagania strony…",
+    "clearSelectedContext": "Usuń wybrany komponent z czatu",
     "conversation": "Rozmowa pokoleniowa",
     "creatingIntentPage": "Tworzenie strony intencji...",
     "currentPlugin": "Aktualna wtyczka",
@@ -474,6 +475,8 @@
     "sectionsAppliedGenerating_many": "Zastosowano {{count}} sekcje. Generuję układ…",
     "sectionsAppliedGenerating_other": "Zastosowano {{count}} sekcje. Generuję układ…",
     "sectionUpdated": "Zaktualizowano tę sekcję.",
+    "selectedComponent": "Wybrano: {{label}}",
+    "selectedSection": "Wybrano: Sekcja {{number}} > {{label}}",
     "send": "Wysłać",
     "status": {
       "applied": "Stosowany",

@@ -380,6 +380,7 @@
     "cancelledBeforeChanges": "Richiesta annullata prima dell'applicazione delle modifiche.",
     "checkDraftSaveStatus": "Controlla lo stato di salvataggio della bozza",
     "checkingRequirements": "Verifica dei requisiti della pagina…",
+    "clearSelectedContext": "Rimuovi il componente selezionato dalla chat",
     "conversation": "Conversazione generazionale",
     "creatingIntentPage": "Creazione della pagina dell'intento...",
     "currentPlugin": "Plugin attuale",
@@ -466,6 +467,8 @@
     "sectionsAppliedGenerating_many": "{{count}} sezioni applicate. Generazione del layout…",
     "sectionsAppliedGenerating_other": "{{count}} sezioni applicate. Generazione del layout…",
     "sectionUpdated": "Aggiornata questa sezione.",
+    "selectedComponent": "Selezione: {{label}}",
+    "selectedSection": "Selezione: Sezione {{number}} > {{label}}",
     "send": "Inviare",
     "status": {
       "applied": "Applicato",

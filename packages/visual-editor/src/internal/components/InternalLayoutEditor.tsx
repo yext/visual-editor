@@ -19,7 +19,6 @@ import {
   type History,
 } from "@puckeditor/core";
 import { ClipboardCopyIcon, ClipboardPasteIcon } from "lucide-react";
-import * as lzstring from "lz-string";
 import React, { useCallback, useRef } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { useTranslation } from "react-i18next";
@@ -34,6 +33,7 @@ import { cn } from "../../utils/cn.ts";
 import { DevLogger } from "../../utils/devLogger.ts";
 import { msg, pt, usePlatformTranslation } from "../../utils/i18n/platform.ts";
 import type { MigrationRegistry } from "../../utils/migrate.ts";
+import { compressLayoutHistory } from "../hooks/layout/useLocalStorage.ts";
 import { IntentPageGenerationContext } from "../layoutGeneration/chat/useIntentPageGeneration.ts";
 import { LayoutGenerationChatUiContext } from "../layoutGeneration/chat/contexts.tsx";
 import { layoutGenerationChatPlugin } from "../layoutGeneration/chat/LayoutGenerationChatPlugin.tsx";
@@ -182,21 +182,36 @@ export const InternalLayoutEditor = ({
         devLogger.logData("PUCK_HISTORY", histories);
         historyIndex.current = index;
 
+        const current = histories[index];
+        if (!current?.state) {
+          return;
+        }
+
         if (localDev || templateMetadata.isDevMode) {
           devLogger.logFunc("saveLayoutToLocalStorage");
-          window.localStorage.setItem(
-            buildVisualConfigLocalStorageKey(),
-            lzstring.compress(JSON.stringify(histories))
-          );
+          const storageKey = buildVisualConfigLocalStorageKey();
+          try {
+            window.localStorage.setItem(
+              storageKey,
+              compressLayoutHistory(histories)
+            );
+          } catch {
+            try {
+              // Keep the active draft available on reload when the full history is too large.
+              window.localStorage.setItem(
+                storageKey,
+                compressLayoutHistory([current])
+              );
+            } catch (draftError) {
+              console.warn(
+                "Failed to save the layout draft locally.",
+                draftError
+              );
+            }
+          }
           if (localDev) {
             return;
           }
-        }
-
-        const current = histories[index];
-
-        if (!current?.state) {
-          return;
         }
 
         if (layoutSaveState?.hash !== current.id) {

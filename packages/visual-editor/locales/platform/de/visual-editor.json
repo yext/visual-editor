@@ -379,6 +379,7 @@
     "cancelledBeforeChanges": "Die Anfrage wurde abgebrochen, bevor die Änderungen übernommen wurden.",
     "checkDraftSaveStatus": "Überprüfen Sie den Speicherstatus des Entwurfs",
     "checkingRequirements": "Seitenanforderungen werden überprüft…",
+    "clearSelectedContext": "Ausgewählte Komponente aus dem Chat entfernen",
     "conversation": "Generationengespräch",
     "creatingIntentPage": "Absichtsseite wird erstellt...",
     "currentPlugin": "Aktuelles Plugin",
@@ -458,6 +459,8 @@
     "sectionsAppliedGenerating_one": "Abschnitt {{count}} angewendet. Layout wird erstellt…",
     "sectionsAppliedGenerating_other": "{{count}} Abschnitte angewendet. Layout wird erstellt…",
     "sectionUpdated": "Dieser Abschnitt wurde aktualisiert.",
+    "selectedComponent": "Ausgewählt: {{label}}",
+    "selectedSection": "Ausgewählt: Abschnitt {{number}} > {{label}}",
     "send": "Schicken",
     "status": {
       "applied": "Angewandt",

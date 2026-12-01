@@ -379,6 +379,7 @@
     "cancelledBeforeChanges": "Begäran avbröts innan några ändringar tillämpades.",
     "checkDraftSaveStatus": "Kontrollera lagringsstatus för utkast",
     "checkingRequirements": "Kontrollerar sidkrav...",
+    "clearSelectedContext": "Ta bort den valda komponenten från chatten",
     "conversation": "Generationssamtal",
     "creatingIntentPage": "Skapar avsiktssida...",
     "currentPlugin": "Nuvarande plugin",
@@ -458,6 +459,8 @@
     "sectionsAppliedGenerating_one": "{{count}} avsnitt tillämpas. Genererar layout...",
     "sectionsAppliedGenerating_other": "{{count}} sektioner tillämpas. Genererar layout...",
     "sectionUpdated": "Uppdaterade detta avsnitt.",
+    "selectedComponent": "Vald: {{label}}",
+    "selectedSection": "Vald: Avsnitt {{number}} > {{label}}",
     "send": "Skicka",
     "status": {
       "applied": "Tillämpad",

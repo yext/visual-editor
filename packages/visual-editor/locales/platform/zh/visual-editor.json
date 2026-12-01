@@ -379,6 +379,7 @@
     "cancelledBeforeChanges": "在应用任何更改之前请求已取消。",
     "checkDraftSaveStatus": "检查草稿保存状态",
     "checkingRequirements": "检查页面要求...",
+    "clearSelectedContext": "从聊天中移除所选组件",
     "conversation": "世代对话",
     "creatingIntentPage": "正在创建意向页面...",
     "currentPlugin": "当前插件",
@@ -458,6 +459,8 @@
     "sectionsAppliedGenerating_one": "应用 {{count}} 部分。生成布局...",
     "sectionsAppliedGenerating_other": "应用 {{count}} 部分。生成布局...",
     "sectionUpdated": "更新了本节。",
+    "selectedComponent": "已选择：{{label}}",
+    "selectedSection": "已选择：第 {{number}} 节 > {{label}}",
     "send": "发送",
     "status": {
       "applied": "应用",

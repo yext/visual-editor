@@ -380,6 +380,7 @@
     "cancelledBeforeChanges": "Demande annulée avant que les modifications ne soient appliquées.",
     "checkDraftSaveStatus": "Vérifier l'état de sauvegarde du brouillon",
     "checkingRequirements": "Vérification des exigences de la page…",
+    "clearSelectedContext": "Retirer le composant sélectionné du chat",
     "conversation": "Conversation de génération",
     "creatingIntentPage": "Création d'une page d'intention...",
     "currentPlugin": "Plugin actuel",
@@ -466,6 +467,8 @@
     "sectionsAppliedGenerating_many": "Sections {{count}} appliquées. Génération de la mise en page…",
     "sectionsAppliedGenerating_other": "Sections {{count}} appliquées. Génération de la mise en page…",
     "sectionUpdated": "Mise à jour de cette section.",
+    "selectedComponent": "Sélection : {{label}}",
+    "selectedSection": "Sélection : Rubrique {{number}} > {{label}}",
     "send": "Envoyer",
     "status": {
       "applied": "Appliqué",

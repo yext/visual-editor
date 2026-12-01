@@ -30,6 +30,15 @@ export const planningResponse = (
   for (const { sectionId, ...input } of tasks) {
     const task = {
       ...input,
+      structuralOperations: input.structuralOperations.map(
+        (operation: PlannedStructureEdit) =>
+          operation.kind === "insert"
+            ? {
+                ...operation,
+                descendantTypes: operation.descendantTypes ?? null,
+              }
+            : operation
+      ),
       dependsOn: input.dependsOn.map((taskId: string) => ({
         taskId,
         kind: "conditionalReplacement",

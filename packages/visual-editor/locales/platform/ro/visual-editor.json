@@ -380,6 +380,7 @@
     "cancelledBeforeChanges": "Solicitarea a fost anulată înainte de aplicarea oricăror modificări.",
     "checkDraftSaveStatus": "Verificați starea de salvare a schiței",
     "checkingRequirements": "Se verifică cerințele paginii...",
+    "clearSelectedContext": "Elimină componenta selectată din conversație",
     "conversation": "Conversația generației",
     "creatingIntentPage": "Se creează pagina de intenții...",
     "currentPlugin": "Plugin actual",
@@ -466,6 +467,8 @@
     "sectionsAppliedGenerating_few": "{{count}} secțiuni aplicate. Se generează aspectul...",
     "sectionsAppliedGenerating_other": "{{count}} secțiuni aplicate. Se generează aspectul...",
     "sectionUpdated": "Actualizat această secțiune.",
+    "selectedComponent": "Selecție: {{label}}",
+    "selectedSection": "Selecție: Secțiunea {{number}} > {{label}}",
     "send": "Trimite",
     "status": {
       "applied": "Aplicat",

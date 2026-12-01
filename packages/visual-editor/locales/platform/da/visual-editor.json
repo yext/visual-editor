@@ -379,6 +379,7 @@
     "cancelledBeforeChanges": "Anmodningen blev annulleret, før eventuelle ændringer blev anvendt.",
     "checkDraftSaveStatus": "Tjek status for lagring af kladde",
     "checkingRequirements": "Tjekker sidekrav...",
+    "clearSelectedContext": "Fjern den valgte komponent fra chatten",
     "conversation": "Generationssamtale",
     "creatingIntentPage": "Opretter hensigtsside...",
     "currentPlugin": "Nuværende plugin",
@@ -458,6 +459,8 @@
     "sectionsAppliedGenerating_one": "{{count}} sektion anvendt. Genererer layout...",
     "sectionsAppliedGenerating_other": "{{count}} sektioner anvendt. Genererer layout...",
     "sectionUpdated": "Opdateret dette afsnit.",
+    "selectedComponent": "Valgt: {{label}}",
+    "selectedSection": "Valgt: Afsnit {{number}} > {{label}}",
     "send": "Sende",
     "status": {
       "applied": "Anvendt",

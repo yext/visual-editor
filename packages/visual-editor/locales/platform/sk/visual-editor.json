@@ -381,6 +381,7 @@
     "cancelledBeforeChanges": "Žiadosť bola zrušená pred uplatnením akýchkoľvek zmien.",
     "checkDraftSaveStatus": "Skontrolujte stav uloženia konceptu",
     "checkingRequirements": "Kontrolujú sa požiadavky na stránku…",
+    "clearSelectedContext": "Odstrániť vybratý komponent z chatu",
     "conversation": "Generačný rozhovor",
     "creatingIntentPage": "Vytvára sa stránka zámeru...",
     "currentPlugin": "Aktuálny doplnok",
@@ -474,6 +475,8 @@
     "sectionsAppliedGenerating_many": "Bolo použitých {{count}} sekcií. Generuje sa rozloženie…",
     "sectionsAppliedGenerating_other": "Bolo použitých {{count}} sekcií. Generuje sa rozloženie…",
     "sectionUpdated": "Aktualizovaná táto sekcia.",
+    "selectedComponent": "Výber: {{label}}",
+    "selectedSection": "Výber: Sekcia {{number}} > {{label}}",
     "send": "Odoslať",
     "status": {
       "applied": "Aplikované",

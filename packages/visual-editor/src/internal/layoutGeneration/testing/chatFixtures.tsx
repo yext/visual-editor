@@ -16,7 +16,10 @@ import { migrationRegistry } from "../../../components/migrations/migrationRegis
 import { ErrorProvider } from "../../../contexts/ErrorContext.tsx";
 import type { YextComponentConfig } from "../../../fields/fields.ts";
 import { TemplatePropsContext } from "../../../hooks/useDocument.tsx";
-import { LayoutPuckOverride } from "../../components/LayoutPuckOverride.tsx";
+import {
+  LayoutPreviewOverride,
+  LayoutPuckOverride,
+} from "../../components/LayoutPuckOverride.tsx";
 import {
   LayoutGenerationChatContext,
   LayoutGenerationChatUiProvider,
@@ -157,7 +160,10 @@ export const ChatHarness = ({
               data={initialData}
               iframe={{ enabled: false }}
               plugins={chatPlugins}
-              overrides={{ puck: ChatPuckOverride }}
+              overrides={{
+                puck: ChatPuckOverride,
+                preview: LayoutPreviewOverride,
+              }}
             />
           </LayoutGenerationChatContext.Provider>
         </LayoutGenerationChatUiProvider>

@@ -379,6 +379,7 @@
     "cancelledBeforeChanges": "İstek, herhangi bir değişiklik uygulanmadan iptal edildi.",
     "checkDraftSaveStatus": "Taslak kaydetme durumunu kontrol edin",
     "checkingRequirements": "Sayfa gereksinimleri kontrol ediliyor…",
+    "clearSelectedContext": "Seçilen bileşeni sohbetten kaldır",
     "conversation": "Nesil sohbeti",
     "creatingIntentPage": "Niyet sayfası oluşturuluyor...",
     "currentPlugin": "Mevcut eklenti",
@@ -458,6 +459,8 @@
     "sectionsAppliedGenerating_one": "{{count}} bölümü uygulandı. Düzen oluşturuluyor…",
     "sectionsAppliedGenerating_other": "{{count}} bölümleri uygulandı. Düzen oluşturuluyor…",
     "sectionUpdated": "Bu bölüm güncellendi.",
+    "selectedComponent": "Seçilen: {{label}}",
+    "selectedSection": "Seçilen: Bölüm {{number}} > {{label}}",
     "send": "Göndermek",
     "status": {
       "applied": "Uygulandı",

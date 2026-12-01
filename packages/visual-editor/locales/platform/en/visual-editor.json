@@ -379,6 +379,7 @@
     "cancelledBeforeChanges": "Request cancelled before any changes were applied.",
     "checkDraftSaveStatus": "Check draft save status",
     "checkingRequirements": "Checking page requirements…",
+    "clearSelectedContext": "Clear selected component from chat",
     "conversation": "Generation conversation",
     "creatingIntentPage": "Creating intent page...",
     "currentPlugin": "Current plugin",
@@ -458,6 +459,8 @@
     "sectionsAppliedGenerating_one": "{{count}} section applied. Generating layout…",
     "sectionsAppliedGenerating_other": "{{count}} sections applied. Generating layout…",
     "sectionUpdated": "Updated this section.",
+    "selectedComponent": "Selected: {{label}}",
+    "selectedSection": "Selected: Section {{number}} > {{label}}",
     "send": "Send",
     "status": {
       "applied": "Applied",

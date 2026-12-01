@@ -6,6 +6,7 @@ import {
   type Data,
 } from "@puckeditor/core";
 import React from "react";
+import { isDeepEqual } from "../../../utils/deepEqual.ts";
 import type { StreamDocument } from "../../../utils/types/StreamDocument.ts";
 import { buildPuckHistoryState } from "../../utils/buildPuckHistoryState.ts";
 import { clonePuckResolveData } from "../../utils/clonePuckResolveData.ts";
@@ -26,6 +27,7 @@ import { isLinkedSource, manualBackup } from "../shared/slottedItemSource.ts";
 import type { LayoutGenerationChatCanvas } from "./LayoutGenerationChatCanvas.ts";
 import { GenerationSectionOverlays } from "./GenerationSectionOverlay.tsx";
 import { changedChatPaths } from "./chatDiagnostics.ts";
+import { selectionForData, selectionLabel } from "./chatSelection.ts";
 import {
   IntentPageGenerationContext,
   IntentPageGenerationChatContext,
@@ -151,6 +153,7 @@ const LayoutGenerationChatCanvasBridge = ({
           );
         },
         readSelection: () => getPuck().selectedItem?.props.id ?? null,
+        readSelectionLabel: () => selectionLabel(getPuck(), null),
         readComponentLabel: (type) =>
           getPuck().config.components[type]?.label ?? type,
         readSectionLabels: () => {
@@ -252,29 +255,51 @@ const LayoutGenerationChatCanvasBridge = ({
             candidate
           ),
         preview: (data, options) => {
-          const before = getPuck().appState.data;
+          const { appState, config, dispatch, selectedItem } = getPuck();
+          const before = appState.data;
           if (options?.follow !== false) follower.follow(before, data);
-          getPuck().dispatch({
-            type: "setData",
-            data: (previous) => reusePreviewData(previous, data),
-            recordHistory: false,
-          });
+          const next = reusePreviewData(before, data);
+          const itemSelector = selectionForData(
+            next,
+            config,
+            selectedItem?.props.id
+          );
+          if (isDeepEqual(itemSelector, appState.ui.itemSelector)) {
+            dispatch({
+              type: "setData",
+              data: () => next,
+              recordHistory: false,
+            });
+          } else {
+            dispatch({
+              type: "set",
+              state: { data: next, ui: { ...appState.ui, itemSelector } },
+              recordHistory: false,
+            });
+          }
           canvas.readySections(before, data);
         },
         commit: (data: Data, baseline: Data) => {
-          const { history, appState } = getPuck();
+          const { history, appState, config, selectedItem } = getPuck();
+          const selectedId = selectedItem?.props.id;
           follower.follow(appState.data, data);
           const histories = history.histories.slice(0, history.index + 1);
           // Preserve the exact starting data even if the last manual edit was still debouncing.
           histories[history.index] = {
             ...histories[history.index],
-            state: buildPuckHistoryState(baseline, appState.ui),
+            state: buildPuckHistoryState(baseline, {
+              ...appState.ui,
+              itemSelector: selectionForData(baseline, config, selectedId),
+            }),
           };
           const entry = {
             id: `history-${crypto.randomUUID()}`,
             state: buildPuckHistoryState(
               { ...data, zones: data.zones ?? {} },
-              { ...appState.ui, itemSelector: null }
+              {
+                ...appState.ui,
+                itemSelector: selectionForData(data, config, selectedId),
+              }
             ),
           };
           intent?.captureDraft({

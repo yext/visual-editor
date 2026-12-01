@@ -379,6 +379,7 @@
     "cancelledBeforeChanges": "Pyyntö peruutettiin ennen kuin muutoksia on otettu käyttöön.",
     "checkDraftSaveStatus": "Tarkista luonnoksen tallennustila",
     "checkingRequirements": "Tarkistetaan sivuvaatimuksia…",
+    "clearSelectedContext": "Poista valittu komponentti keskustelusta",
     "conversation": "Sukupolven keskustelu",
     "creatingIntentPage": "Luodaan tavoitesivua...",
     "currentPlugin": "Nykyinen laajennus",
@@ -458,6 +459,8 @@
     "sectionsAppliedGenerating_one": "{{count}} -osio otettu käyttöön. Luodaan asettelua…",
     "sectionsAppliedGenerating_other": "{{count}} osiot otettu käyttöön. Luodaan asettelua…",
     "sectionUpdated": "Päivitetty tämä osio.",
+    "selectedComponent": "Valittu: {{label}}",
+    "selectedSection": "Valittu: Osa {{number}} > {{label}}",
     "send": "Lähetä",
     "status": {
       "applied": "Sovellettu",

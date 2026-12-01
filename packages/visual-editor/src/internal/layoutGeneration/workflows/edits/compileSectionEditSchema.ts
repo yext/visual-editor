@@ -214,10 +214,21 @@ export const compileSectionEditSchema = (
   const insertions = task.structuralOperations.filter(
     (operation) => operation.kind === "insert"
   );
-  const insertionSchemas = insertions.map((operation) =>
+  const insertionNodes = new Map(
+    insertions.map((operation) => [
+      operation.insertionKey,
+      compiler.scopedElement(
+        operation.componentType,
+        operation.descendantTypes
+          ? new Set(operation.descendantTypes)
+          : undefined
+      ),
+    ])
+  );
+  const insertionSchemas = [...insertionNodes].map(([insertionKey, node]) =>
     z.strictObject({
-      insertionKey: z.literal(operation.insertionKey),
-      component: compiler.element(operation.componentType).wire,
+      insertionKey: z.literal(insertionKey),
+      component: node.wire,
     })
   );
   const responseSchema = z.strictObject({
@@ -403,31 +414,36 @@ export const compileSectionEditSchema = (
       if (generated.has(insertion.insertionKey)) {
         throw new Error("A planned insertion may be generated only once.");
       }
-      const raw = compiler
-        .element(insertion.component.type)
+      const raw = insertionNodes
+        .get(insertion.insertionKey)!
         .apply(insertion.component, undefined);
-      // Prepare the complete tree before projection loses helper-owned defaults
-      // and the compiler's record of explicitly supplied card lists.
-      walkAuthored(catalog, { content: [raw] }, ({ component }) => {
-        const childConfig = catalog.data.components[component.type];
-        if (!childConfig?.generation) {
-          throw new Error(
-            "New descendants require editable generation contracts."
+      // Populate default manual cards before projecting the generated response.
+      // Linked backups are inherited separately during materialization.
+      walkAuthored(
+        catalog,
+        { content: [raw] },
+        ({ component }) => {
+          const childConfig = catalog.data.components[component.type];
+          if (!childConfig?.generation) {
+            throw new Error(
+              "New descendants require editable generation contracts."
+            );
+          }
+          prepareSlottedSource(
+            component,
+            childConfig,
+            compiler.explicitCardLists.has(component)
           );
-        }
-        prepareSlottedSource(
-          component,
-          childConfig,
-          compiler.explicitCardLists.has(component)
-        );
-        component.props = normalizeGeneratedText(
-          component.props,
-          childConfig.generation.props,
-          { type: "object", objectFields: childConfig.fields ?? {} },
-          task.translationMode === "translate",
-          locales
-        );
-      });
+          component.props = normalizeGeneratedText(
+            component.props,
+            childConfig.generation.props,
+            { type: "object", objectFields: childConfig.fields ?? {} },
+            task.translationMode === "translate",
+            locales
+          );
+        },
+        { skipManualBackups: true }
+      );
       const projected = extractAuthored(
         catalog,
         { content: [raw] },
@@ -441,7 +457,11 @@ export const compileSectionEditSchema = (
         if (!component) {
           throw new Error("Section result omitted a planned insertion.");
         }
-        const { componentType: _componentType, ...insertion } = operation;
+        const {
+          componentType: _componentType,
+          descendantTypes: _descendantTypes,
+          ...insertion
+        } = operation;
         operations.push({ ...insertion, component });
       } else {
         operations.push(operation);
@@ -456,26 +476,31 @@ export const compileSectionEditSchema = (
       operations,
     };
     const materialized = materializeSectionEdit(catalog, data, task, result);
-    // Check the actual application result, not just the normalized intermediate.
-    // A projection omission must never silently restore localized defaults.
-    walkAuthored(catalog, materialized, ({ component }) => {
-      if (saved.has(component.props.id)) {
-        return;
-      }
-      const config = catalog.data.components[component.type];
-      const normalized = normalizeGeneratedText(
-        component.props,
-        config.generation!.props,
-        { type: "object", objectFields: config.fields ?? {} },
-        task.translationMode === "translate",
-        locales
-      );
-      if (!isDeepEqual(normalized, component.props)) {
-        throw new Error(
-          `${component.type}: materialization restored localized defaults removed during generation.`
+    // Check the generated values after application. Linked backups are
+    // inherited library content and are outside the response projection.
+    walkAuthored(
+      catalog,
+      materialized,
+      ({ component }) => {
+        if (saved.has(component.props.id)) {
+          return;
+        }
+        const config = catalog.data.components[component.type];
+        const normalized = normalizeGeneratedText(
+          component.props,
+          config.generation!.props,
+          { type: "object", objectFields: config.fields ?? {} },
+          task.translationMode === "translate",
+          locales
         );
-      }
-    });
+        if (!isDeepEqual(normalized, component.props)) {
+          throw new Error(
+            `${component.type}: materialization restored localized defaults removed during generation.`
+          );
+        }
+      },
+      { skipManualBackups: true }
+    );
     return result;
   };
   const localResult =
@@ -525,7 +550,7 @@ export const compileSectionEditSchema = (
     jsonSchema,
     availableComponentNames: [
       ...new Set([
-        ...compiler.nodes.keys(),
+        ...compiler.componentNames,
         ...task.targetComponentIds.map(
           (componentId) => saved.get(componentId)!.type
         ),

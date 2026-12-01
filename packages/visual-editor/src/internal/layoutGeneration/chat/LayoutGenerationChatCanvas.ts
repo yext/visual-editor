@@ -28,6 +28,7 @@ export type ChatCanvasAdapter = GenerationCanvasAdapter & {
   ) => Data;
   validateInitial?: (data: Data) => void;
   readSelection?: () => string | null;
+  readSelectionLabel?: () => string | null;
   readSectionLabels?: () => Record<string, string>;
   readComponentLabel?: (type: string) => string;
   /** Apply one section's operations to the latest baseline. */
@@ -44,6 +45,7 @@ export type ChatCanvasAdapter = GenerationCanvasAdapter & {
 export class LayoutGenerationChatCanvas {
   catalog?: PuckGenerationCatalog;
   private adapter?: ChatCanvasAdapter;
+  private dismissedSelectionId: string | null = null;
   private creation?: CreationSession;
   private fullPageUpdate?: FullPageUpdateSession;
   private creationStartedAt = 0;
@@ -223,6 +225,24 @@ export class LayoutGenerationChatCanvas {
   }
   get selectedComponentId() {
     return this.adapter?.readSelection?.() ?? null;
+  }
+  get chatSelectedComponentId() {
+    const componentId = this.selectedComponentId;
+    return componentId === this.dismissedSelectionId ? null : componentId;
+  }
+  get selectedComponentLabel() {
+    return this.adapter?.readSelectionLabel?.() ?? null;
+  }
+  getDismissedSelectionId = () => this.dismissedSelectionId;
+  dismissSelection() {
+    this.dismissedSelectionId = this.selectedComponentId;
+    this.notify();
+  }
+  restoreSelectionContext() {
+    if (this.dismissedSelectionId !== null) {
+      this.dismissedSelectionId = null;
+      this.notify();
+    }
   }
   beginCreation() {
     if (!this.adapter || !this.baseline) {

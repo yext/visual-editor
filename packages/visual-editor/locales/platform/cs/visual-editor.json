@@ -381,6 +381,7 @@
     "cancelledBeforeChanges": "Požadavek byl zrušen před použitím jakýchkoli změn.",
     "checkDraftSaveStatus": "Zkontrolujte stav uložení konceptu",
     "checkingRequirements": "Kontrola požadavků na stránku…",
+    "clearSelectedContext": "Odebrat vybranou komponentu z chatu",
     "conversation": "Generační rozhovor",
     "creatingIntentPage": "Vytváření stránky záměru...",
     "currentPlugin": "Aktuální plugin",
@@ -474,6 +475,8 @@
     "sectionsAppliedGenerating_many": "Bylo použito {{count}} sekcí. Generování rozvržení…",
     "sectionsAppliedGenerating_other": "Bylo použito {{count}} sekcí. Generování rozvržení…",
     "sectionUpdated": "Aktualizována tato sekce.",
+    "selectedComponent": "Výběr: {{label}}",
+    "selectedSection": "Výběr: Sekce {{number}} > {{label}}",
     "send": "Poslat",
     "status": {
       "applied": "Aplikovaný",

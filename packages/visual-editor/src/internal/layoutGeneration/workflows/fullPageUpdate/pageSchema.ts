@@ -1,6 +1,9 @@
 import { z } from "zod";
 import type { PuckGenerationCatalog } from "../../../../utils/createPuckGenerationCatalog.ts";
-import { translationModeGuidance } from "../../schemaGuidance.ts";
+import {
+  editorSelectionGuidance,
+  translationModeGuidance,
+} from "../../schemaGuidance.ts";
 import { deduplicateGenerationDefinitions } from "../../schema/compactSchema.ts";
 import { createGenerationSchemaCompiler } from "../../schema/compiler.ts";
 import {
@@ -21,10 +24,20 @@ import {
 export const compileFullPageUpdateSchema = (
   catalog: PuckGenerationCatalog,
   locales: string[],
-  currentData: Content
+  currentData: Content,
+  selectedComponentId?: string | null
 ) => {
   validateAuthored(catalog, currentData);
-  const inventory = buildEditInventory(catalog, currentData);
+  const inventory = buildEditInventory(
+    catalog,
+    currentData,
+    selectedComponentId
+  );
+  const selected = inventory.selectedComponentId
+    ? inventory.components.find(
+        (item) => item.componentId === inventory.selectedComponentId
+      )
+    : undefined;
   const { element, union, exportSchema, nodes, explicitCardLists } =
     createGenerationSchemaCompiler(catalog, locales, "insert", {
       requireExplicitContent: true,
@@ -157,6 +170,14 @@ export const compileFullPageUpdateSchema = (
     context: {
       locales,
       layout: extractAuthored(catalog, currentData),
+      ...(selected && {
+        editorSelection: {
+          componentId: selected.componentId,
+          componentType: selected.type,
+          sectionId: selected.sectionId,
+          guidance: editorSelectionGuidance,
+        },
+      }),
       inventory: {
         components: inventory.components
           .filter(

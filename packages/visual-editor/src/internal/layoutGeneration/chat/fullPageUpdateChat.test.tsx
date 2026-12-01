@@ -41,6 +41,7 @@ const setup = (componentLabel?: (type: string) => string) => {
   act(() => {
     hook.result.current.canvas.attach({
       read: () => data,
+      readSelection: () => "heading",
       readComponentLabel: componentLabel,
       readSectionLabels: () => ({
         heading: "Section 1 · Heading",
@@ -272,6 +273,10 @@ it("continues clarification in full-page update mode, then returns ordinary chat
     "fullPageUpdate",
     "fullPageUpdate",
   ]);
+  expect(execute.mock.calls[0][0]).not.toHaveProperty("selectedComponentId");
+  expect(execute.mock.calls[1][0]).toMatchObject({
+    selectedComponentId: "heading",
+  });
   expect(
     execute.mock.calls[1][0].messages.map((message) => message.content)
   ).toEqual(["Focus the page on a service", "Which service?", "Repairs"]);
