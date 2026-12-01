@@ -1,3 +1,10 @@
+#### 1.5.0 (2026-12-01)
+
+##### New Features
+
+- remove layout from child url resolution (1.x backport) ([#1403](https://github.com/yext/visual-editor/pull/1403)) ([3757d9ba](https://github.com/yext/visual-editor/commit/3757d9ba1d9f862fb0b6c03ed5d6bac71df3585e))
+- pass tracking query params to CTA links ([#1400](https://github.com/yext/visual-editor/pull/1400)) ([dea64b7c](https://github.com/yext/visual-editor/commit/dea64b7c9c5a83d89639ca6bb75d6e4ccb425366))
+
 #### 1.4.14 (2026-11-04)
 
 ##### Bug Fixes
