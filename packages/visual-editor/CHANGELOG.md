@@ -1,3 +1,46 @@
+#### 2.0.0-beta.15 (2026-12-01)
+
+##### Chores
+
+- layout assistant editing improvements ([#1399](https://github.com/yext/visual-editor/pull/1399)) ([0184ef1e](https://github.com/yext/visual-editor/commit/0184ef1ed2117bf4db83879301bb650028f1354e))
+
+##### New Features
+
+- remove layout from child url resolution ([#1402](https://github.com/yext/visual-editor/pull/1402)) ([98545e1f](https://github.com/yext/visual-editor/commit/98545e1ffb8ab5e8e89089f62920983af6fd861f))
+- pass tracking query params to CTA links ([#1401](https://github.com/yext/visual-editor/pull/1401)) ([1609330e](https://github.com/yext/visual-editor/commit/1609330eff1cf05587b4cee9fcad0aead1f5ad76))
+- add field for IncludeCount when dm_baseEntityCount exists ([#1397](https://github.com/yext/visual-editor/pull/1397)) ([0e2bf431](https://github.com/yext/visual-editor/commit/0e2bf431ef81dd73c75d5dab10dbd50aca70488d))
+
+#### 2.0.0-beta.14 (2026-11-20)
+
+##### New Features
+
+- restore dev releases ([#1393](https://github.com/yext/visual-editor/pull/1393)) ([316158ba](https://github.com/yext/visual-editor/commit/316158ba1cd3ec8b464c3ba29f9b645935c2e447))
+
+##### Bug Fixes
+
+- custom fonts fail to load in section-library editors ([#1395](https://github.com/yext/visual-editor/pull/1395)) ([50c8140f](https://github.com/yext/visual-editor/commit/50c8140f9d440cb25ebcc48784f2c1e9ff887f46))
+- prevent local-editor server-rendering crash ([#1394](https://github.com/yext/visual-editor/pull/1394)) ([022bf16c](https://github.com/yext/visual-editor/commit/022bf16caf3bd1fa696abcffb5ee4dd9ac865d52))
+
+#### 2.0.0-beta.13 (2026-11-18)
+
+##### New Features
+
+- allow custom entity types for locator ([#1392](https://github.com/yext/visual-editor/pull/1392)) ([8b00d1ca](https://github.com/yext/visual-editor/commit/8b00d1ca7bc48f5475a2767275faf77a2106e242))
+- add locator auto-search option ([#1391](https://github.com/yext/visual-editor/pull/1391)) ([f8086171](https://github.com/yext/visual-editor/commit/f808617149c79eeffde1af93002694ae58ae4ccc))
+- add km/mi toggle and default distance unit option ([#1390](https://github.com/yext/visual-editor/pull/1390)) ([6699da74](https://github.com/yext/visual-editor/commit/6699da748edb4c6cc8dcc46de89c3e81ce342c3e))
+- improve usage of kg fields in layout generation ([#1388](https://github.com/yext/visual-editor/pull/1388)) ([3ef25104](https://github.com/yext/visual-editor/commit/3ef25104e83e2f0030d6c74425110b01a251a5ca))
+
+#### 2.0.0-beta.12 (2026-11-13)
+
+##### Chores
+
+- upgrade playwrite and adjust local layout gen ([#1387](https://github.com/yext/visual-editor/pull/1387)) ([5a337716](https://github.com/yext/visual-editor/commit/5a337716170dd684b7b69ebc27ee992bff3eedbd))
+
+##### New Features
+
+- add optional field type ([#1389](https://github.com/yext/visual-editor/pull/1389)) ([72bb1ee3](https://github.com/yext/visual-editor/commit/72bb1ee36179702cf03db64c209f19e06958c7ce))
+- add new tab option to Locator ([#1385](https://github.com/yext/visual-editor/pull/1385)) ([9bc4e0fb](https://github.com/yext/visual-editor/commit/9bc4e0fb79ac1d17349b6282b904bd9cb55a9768))
+
 #### 2.0.0-beta.11 (2026-11-06)
 
 ##### Bug Fixes

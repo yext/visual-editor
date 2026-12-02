@@ -16,6 +16,7 @@ import { Background } from "../../atoms/background.tsx";
 import { Body } from "../../atoms/body.tsx";
 import { CTA, CTAVariant } from "../../atoms/cta.tsx";
 import { Heading } from "../../atoms/heading.tsx";
+import type { DistanceUnit } from "./distanceUnits.ts";
 import { Image } from "../../atoms/image.tsx";
 import { msg, pt } from "../../../utils/i18n/platform.ts";
 import { PhoneAtom } from "../../atoms/phone.tsx";
@@ -61,6 +62,7 @@ import {
   FaRegEnvelope,
 } from "react-icons/fa";
 import { useTemplateMetadata } from "../../../internal/hooks/useMessageReceivers.ts";
+import { useCtaTrackingLink } from "../../../internal/hooks/useCtaTrackingLink.ts";
 import { FieldTypeData } from "../../../internal/types/templateMetadata.ts";
 import {
   formatDistance,
@@ -853,12 +855,14 @@ export const LocatorResultCard = React.memo(
     result,
     resultCardProps: props,
     distanceDisplay = "distanceFromUser",
+    distanceUnit,
     searchLocationName,
     isSelected,
   }: {
     result: CardProps<Location>["result"];
     resultCardProps: LocatorResultCardProps;
     distanceDisplay?: DistanceDisplayOption;
+    distanceUnit?: DistanceUnit;
     searchLocationName?: string;
     isSelected?: boolean;
   }): React.JSX.Element => {
@@ -872,7 +876,7 @@ export const LocatorResultCard = React.memo(
           ? result.distanceFromFilter
           : undefined;
 
-    const unit = getPreferredDistanceUnit(i18n.language);
+    const unit = distanceUnit ?? getPreferredDistanceUnit(i18n.language);
     const unitLabel = unit === "mile" ? "mi" : "km"; // Abbreviations do not need translation
     const displayDistance =
       typeof distance === "number"
@@ -971,6 +975,7 @@ export const LocatorResultCard = React.memo(
 
       return listingsLink || coordinateLink;
     })();
+    const directionsHref = useCtaTrackingLink(getDirectionsLink);
 
     return (
       <Background
@@ -1041,10 +1046,10 @@ export const LocatorResultCard = React.memo(
                             showCountry={props.address.showCountry}
                           />
                         </div>
-                        {getDirectionsLink &&
+                        {directionsHref &&
                           props.address.showGetDirectionsLink && (
                             <a
-                              href={getDirectionsLink}
+                              href={directionsHref}
                               target={
                                 props.address.openInNewTab
                                   ? "_blank"

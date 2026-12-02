@@ -106,6 +106,14 @@ This object contains properties for customizing the component's appearance.
 | `styles.textTransform`       | `"none" \| "default" \| "lowercase" \| "uppercase" \| "capitalize"` | The casing of directory list labels. Default uses the link theme transform, |
 | falling back to title case.  | `default`                                                           |
 
+#### Other Props
+
+Whether directory list labels include the available base entity count.
+
+| Prop           | Type      | Description                                                            | Default |
+| :------------- | :-------- | :--------------------------------------------------------------------- | :------ |
+| `includeCount` | `boolean` | Whether directory list labels include the available base entity count. |         |
+
 ---
 
 ## HoursStatus
@@ -162,10 +170,18 @@ Available on Locator templates.
 
 #### Other Props
 
-Controls which distance value to display on each locator result card.
+Search the visible map area 500 ms after the user stops a pan or zoom.
+If enabled, hide the Search This Area button.
 
 | Prop                                                                                         | Type                                                                                                                                                                                                                | Description                                                                         | Default                                |
 | :------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------- | :------------------------------------- |
+| `autoSearchOnMapMove`                                                                        | `boolean`                                                                                                                                                                                                           | Search the visible map area 500 ms after the user stops a pan or zoom.              |
+| If enabled, hide the Search This Area button.                                                | `false`                                                                                                                                                                                                             |
+| `defaultDistanceUnit`                                                                        | `DefaultDistanceUnit`                                                                                                                                                                                               | Unit used before a visitor selects one. Defaults to the page language.              |                                        |
+| `defaultSearchRadius`                                                                        | `{ value?: number; unit: "mile" \| "kilometer"; }`                                                                                                                                                                  | The default radius for nearby-location searches. Leave unset to use Search's        |
+| suggested radius, or 25 in the configured default distance unit for coordinate searches.     |
+| Visitor-selected distances and explicit map/URL search areas take precedence.                |
+| Geographic boundary filters are unaffected.                                                  |                                                                                                                                                                                                                     |
 | `distanceDisplay`                                                                            | `DistanceDisplayOption`                                                                                                                                                                                             | Controls which distance value to display on each locator result card.               |                                        |
 | `filters`                                                                                    | `{ openNowButton: boolean; showDistanceOptions: boolean; accentColor?: ThemeColor; facetFields?: MultiSelectorValue<string>; keywordsDisplayName?: TranslatableString; }`                                           | Configuration for the filters available in the locator search experience.           |                                        |
 | `locationStyles`                                                                             | `Array<{ entityType: LocatorEntityType; pinIcon?: { type: "none" \| "icon" \| "customImage"; iconName?: string; image?: TranslatableAssetImage; width?: number; aspectRatio?: number; }; pinColor?: ThemeColor; }>` | Props to customize the locator map pin styles.                                      |
@@ -178,6 +194,7 @@ Controls which distance value to display on each locator result card.
 | `resultCard`                                                                                 | `Array<{ props: LocatorResultCardProps; }>`                                                                                                                                                                         | Props to customize the locator result card component.                               |
 | Controls which fields are displayed and their styling depending on the result's entity type. |
 | The number of entries is locked to the locator entity types for the page set.                |                                                                                                                                                                                                                     |
+| `showDistanceUnitToggle`                                                                     | `boolean`                                                                                                                                                                                                           | Whether visitors can switch the locator between miles and kilometers.               |                                        |
 
 ---
 

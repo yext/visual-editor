@@ -321,8 +321,10 @@ const isCopiedSource = (
       "components/sections/directory/",
       "components/sections/locator/",
     ].some((directory) => relativePath.startsWith(directory)) ||
-    relativePath.replace(/\.(ts|tsx|js|jsx)$/, "") ===
-      "components/sections/Breadcrumbs"
+    [
+      "components/sections/Breadcrumbs",
+      "internal/hooks/useCtaTrackingLink",
+    ].includes(relativePath.replace(/\.(ts|tsx|js|jsx)$/, ""))
   );
 };
 

@@ -47,6 +47,7 @@ async function copyDirectoryLocatorSourceAssets(): Promise<void> {
       "components/sections/Breadcrumbs.tsx",
       "components/sections/directory",
       "components/sections/locator",
+      "internal/hooks/useCtaTrackingLink.ts",
     ].map(async (relativePath) => {
       const destination = path.join(assetDirectory, relativePath);
       await fs.mkdir(path.dirname(destination), { recursive: true });

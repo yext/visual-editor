@@ -6,8 +6,8 @@ import {
   migrate as migratePuck,
   walkTree,
 } from "@puckeditor/core";
-import { semanticThemeRoles } from "../components/migrations/0084_semantic_theme_roles.ts";
-import { preserveHeadingTags } from "../components/migrations/0086_preserve_heading_tags.ts";
+import { semanticThemeRoles } from "../components/migrations/0086_semantic_theme_roles.ts";
+import { preserveHeadingTags } from "../components/migrations/0088_preserve_heading_tags.ts";
 import { migrationRegistry as commonMigrationRegistry } from "../components/migrations/migrationRegistry.ts";
 import { clonePuckResolveData } from "../internal/utils/clonePuckResolveData.ts";
 import { StreamDocument } from "./types/StreamDocument.ts";
@@ -183,8 +183,8 @@ const applyRegistry = (
   }
 
   const pending = registry.slice(version);
-  // 0084 discards heading tags. Capture them after its placement-specific
-  // updates and keep them in memory until 0086 restores them.
+  // The semantic theme migration discards heading tags. Capture them after
+  // its placement-specific updates so preserveHeadingTags can restore them.
   const headingPropsBeforeRoles = pending.includes(preserveHeadingTags)
     ? new Map<string, ComponentProps>()
     : undefined;
