@@ -152,6 +152,16 @@ const checkTask = (
       ) {
         throw new Error("Insertion violates component or slot permissions.");
       }
+      if (
+        operation.descendantTypes?.some(
+          (type) =>
+            type === "MainContent" || !catalog.data.components[type]?.generation
+        )
+      ) {
+        throw new Error(
+          "Planned descendants must have editable generation contracts."
+        );
+      }
       if (sectionCollection) {
         newSections++;
         if (

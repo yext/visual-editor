@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createPuckGenerationCatalog } from "../../../../utils/createPuckGenerationCatalog.ts";
 import { resolveComponentData } from "../../../../utils/resolveComponentData.tsx";
-import { clone, type Content } from "../../shared/authoredValues.ts";
+import {
+  clone,
+  type Content,
+  type SavedComponent,
+} from "../../shared/authoredValues.ts";
 import {
   defaults,
   editGenerationFixture,
@@ -72,7 +76,7 @@ describe("section edit targets and values", () => {
     const schema = JSON.stringify(compiled.jsonSchema);
     expect(schema).toContain('"enum":["/top","/bottom"]');
     expect(schema).toContain('"enum":["/top","/bottom","/order"]');
-    const response = (value: unknown) =>
+    const response = (value: unknown, path = "/bottom") =>
       JSON.stringify({
         taskId: task.taskId,
         sectionId: task.sectionId,
@@ -81,10 +85,20 @@ describe("section edit targets and values", () => {
           {
             kind: "update",
             componentId: "atom",
-            changes: [{ kind: "set", path: "/bottom", value }],
+            changes: [{ kind: "set", path, value }],
           },
         ],
       });
+    const wire = z.fromJSONSchema(compiled.jsonSchema);
+    expect(wire.safeParse(JSON.parse(response("3rem"))).success).toBe(true);
+    expect(wire.safeParse(JSON.parse(response(3))).success).toBe(false);
+    expect(wire.safeParse(JSON.parse(response(3, "/order"))).success).toBe(
+      true
+    );
+    expect(wire.safeParse(JSON.parse(response("3rem", "/order"))).success).toBe(
+      false
+    );
+
     expect(compiled.parseResponse(response("3rem")).operations).toEqual([
       {
         kind: "update",
@@ -2109,6 +2123,151 @@ describe("section edit insertion schemas", () => {
 });
 
 describe("section edit slotted sources", () => {
+  it("requires explicit card lists when placeholder descendants are outside the scope", () => {
+    const fixture = slottedFixture();
+    const contract = fixture.components.Section.layoutGenerationMetadata;
+    contract.props = contract.props.extend({
+      slots: z.object({ CardSlot: z.array(z.unknown()).default([]) }),
+    });
+    const catalog = fixture.catalog;
+    const data = fixture.materialize();
+    const task = (descendantTypes: string[]) =>
+      editTask(
+        "new-section",
+        [],
+        [
+          {
+            kind: "insert",
+            insertionKey: "new",
+            componentType: "Section",
+            descendantTypes,
+            collection: { ownerId: null, slotPath: null },
+            anchor: { position: "end" },
+          },
+        ]
+      );
+    const response = (component: unknown) =>
+      JSON.stringify({
+        taskId: task([]).taskId,
+        sectionId: task([]).sectionId,
+        updates: [],
+        insertions: [{ insertionKey: "new", component }],
+      });
+    const scoped = compileSectionEditSchema(catalog, ["en"], data, task([]));
+
+    // Both ways of inheriting CardSlot would otherwise seed three FAQCards.
+    expect(() => scoped.parseResponse(response(fixture.section()))).toThrow(
+      z.ZodError
+    );
+    expect(() =>
+      scoped.parseResponse(
+        response({
+          ...fixture.section(),
+          props: { ...fixture.section().props, slots: defaults },
+        })
+      )
+    ).toThrow(z.ZodError);
+    expect(() =>
+      scoped.parseResponse(response(fixture.section({ $unset: true })))
+    ).toThrow(z.ZodError);
+    const empty = scoped.parseResponse(response(fixture.section([])));
+    expect(
+      materializeSectionEdit(catalog, data, task([]), empty).content.at(-1)
+        ?.props.slots.CardSlot
+    ).toEqual([]);
+
+    const cardsOnly = compileSectionEditSchema(
+      catalog,
+      ["en"],
+      data,
+      task(["FAQCard"])
+    );
+    expect(() => cardsOnly.parseResponse(response(fixture.section()))).toThrow(
+      z.ZodError
+    );
+    const allowed = task(["FAQCard", "Text"]);
+    const normal = compileSectionEditSchema(catalog, ["en"], data, allowed);
+    const populated = normal.parseResponse(response(fixture.section()));
+    expect(
+      materializeSectionEdit(catalog, data, allowed, populated).content.at(-1)
+        ?.props.slots.CardSlot
+    ).toHaveLength(3);
+  });
+
+  it.each([
+    { descendantTypes: [], keptCards: 0 },
+    { descendantTypes: ["FAQCard"], keptCards: 1 },
+    { descendantTypes: ["FAQCard", "Text"], keptCards: 3 },
+    { descendantTypes: undefined, keptCards: 3 },
+  ])(
+    "keeps only in-scope linked backup trees with $descendantTypes",
+    async ({ descendantTypes, keptCards }) => {
+      const fixture = slottedFixture();
+      const data = fixture.materialize();
+      const backup = clone(data.content[0].props.slots.CardSlot);
+      backup[0].props.slots.BodySlot = [];
+      const defaults = fixture.components.Section.defaultProps;
+      defaults.manualSlots.CardSlot = backup;
+      const before = clone(data);
+      const originalBackup = clone(backup);
+      const catalog = fixture.catalog;
+      const task = editTask(
+        "new-linked",
+        [],
+        [
+          {
+            kind: "insert",
+            insertionKey: "linked",
+            componentType: "Section",
+            descendantTypes,
+            collection: { ownerId: null, slotPath: null },
+            anchor: { position: "end" },
+          },
+        ]
+      );
+      const compiled = compileSectionEditSchema(catalog, ["en"], data, task);
+      const result = compiled.parseResponse(
+        JSON.stringify({
+          taskId: task.taskId,
+          sectionId: task.sectionId,
+          updates: [],
+          insertions: [
+            {
+              insertionKey: "linked",
+              component: fixture.section([], fixture.linked),
+            },
+          ],
+        })
+      );
+
+      const applied = materializeSectionEdit(catalog, data, task, result);
+      const linked = applied.content.at(-1)!;
+      const cards: SavedComponent[] = linked.props.manualSlots.CardSlot;
+      expect(cards).toHaveLength(keptCards);
+      expect(linked.props.slots.CardSlot).toEqual([]);
+      expect(linked.props.data.constantValue).toEqual(
+        cards.map((card) => ({ id: card.props.id }))
+      );
+      expect(cards[0]?.props.slots.BodySlot).toEqual(
+        keptCards ? [] : undefined
+      );
+      if (keptCards) {
+        expect(cards[0].props.data.question.fr).toBe(
+          backup[0].props.data.question.fr
+        );
+        expect(cards[0].props.id).not.toBe(backup[0].props.id);
+      }
+      expect(applied.content[0]).toEqual(before.content[0]);
+      expect(data).toEqual(before);
+      expect(defaults.manualSlots.CardSlot).toEqual(originalBackup);
+      const resolved = await fixture.resolve(applied);
+      expect(
+        preserveSectionEditResolution(catalog, resolved, applied).content.at(-1)
+          ?.props.manualSlots.CardSlot
+      ).toEqual(cards);
+    }
+  );
+
   it("uses slotted-source helpers for new cards and preserves existing card identities", async () => {
     const fixture = slottedFixture();
     fixture.components.FAQCard.permissions = {

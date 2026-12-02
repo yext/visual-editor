@@ -30,6 +30,8 @@ export type PlannedStructureEdit =
       insertionKey: string;
       /** The registered type of the new component. */
       componentType: string;
+      /** Component types planned anywhere below this insertion root. */
+      descendantTypes?: string[];
       /** The collection receiving the new component. */
       collection: EditCollectionRef;
       /** Where to place the new component in its collection. */

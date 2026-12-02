@@ -29,6 +29,7 @@ import { summarizeSectionOutcomes } from "./chatProgress.ts";
 type ChatMessage = {
   role: "user" | "assistant";
   text: string;
+  editorSelectionLabel?: string;
   pending?: boolean;
   /** Distinguishes the generation prompt from a subsequent user chat turn. */
   intent?: boolean;
@@ -126,6 +127,7 @@ export const useLayoutGenerationChat = (
   }, [cancel]);
 
   React.useLayoutEffect(() => {
+    canvas.restoreSelectionContext();
     clear();
     return () => cancel();
   }, [
@@ -133,6 +135,7 @@ export const useLayoutGenerationChat = (
     environment?.transport,
     layoutId,
     scopeKey,
+    canvas,
     clear,
     cancel,
   ]);
@@ -151,6 +154,12 @@ export const useLayoutGenerationChat = (
     }
 
     const isIntent = mode !== "chat";
+    // Intent continuations are typed in the composer. The initial intent is automatic.
+    const selectedComponentId =
+      mode === "intent" ? null : canvas.chatSelectedComponentId;
+    const editorSelectionLabel = selectedComponentId
+      ? canvas.selectedComponentLabel
+      : null;
     let updatingFullPage = fullPageUpdatePending.current;
     fullPageUpdatePending.current = false;
     const correlationId = crypto.randomUUID();
@@ -173,6 +182,7 @@ export const useLayoutGenerationChat = (
       {
         role: "user",
         text: user.content,
+        ...(editorSelectionLabel ? { editorSelectionLabel } : {}),
         ...(isIntent ? { intent: true } : {}),
       },
     ];
@@ -385,7 +395,12 @@ export const useLayoutGenerationChat = (
       onFullPageUpdateSection
     ) =>
       requestChatGeneration(
-        body,
+        selectedComponentId &&
+          (body.mode === "prepare" ||
+            body.mode === "create" ||
+            body.mode === "fullPageUpdate")
+          ? { ...body, selectedComponentId }
+          : body,
         environment,
         signal,
         correlationId,
@@ -416,7 +431,6 @@ export const useLayoutGenerationChat = (
           })
       );
     try {
-      const selectedComponentId = canvas.selectedComponentId;
       const currentData = canvas.begin();
       const blank = isBlankGenerationPage(currentData);
       if (isIntent) {

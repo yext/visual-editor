@@ -5,7 +5,8 @@ import {
   deduplicateGenerationDefinitions,
 } from "./compactSchema.ts";
 
-export class StrictOutputEnumLimitError extends Error {}
+export class StrictOutputLimitError extends Error {}
+export class StrictOutputEnumLimitError extends StrictOutputLimitError {}
 
 /** Export only schemas supported by the gateway's strict-output contract. */
 export const exportGenerationSchema = (
@@ -225,7 +226,7 @@ const assertStrictSchema = (schema: Record<string, any>) => {
     if (enumCount > 1_000) {
       throw new StrictOutputEnumLimitError(message);
     }
-    throw new Error(message);
+    throw new StrictOutputLimitError(message);
   }
   // The provider limits inline schema nesting, not the expanded output tree.
   // Check the root and each definition separately; expanding refs rejects valid
@@ -250,7 +251,7 @@ const assertStrictSchema = (schema: Record<string, any>) => {
     }
     const next = level + (node.type === "object" ? 1 : 0);
     if (next > 10) {
-      throw new Error(
+      throw new StrictOutputLimitError(
         `Generation schema at ${path}: object nesting exceeds 10 levels`
       );
     }

@@ -1,6 +1,9 @@
+import type { AppState, History } from "@puckeditor/core";
+import * as lzstring from "lz-string";
 import { useCallback } from "react";
 import { TemplateMetadata } from "../../types/templateMetadata.ts";
 import { DevLogger } from "../../../utils/devLogger.ts";
+import { buildPuckHistoryState } from "../../utils/buildPuckHistoryState.ts";
 
 const TEMPLATE = "TEMPLATE_",
   LAYOUT = "LAYOUT_",
@@ -68,3 +71,15 @@ export function getVisualConfigLocalStorageKey(
 
   return key;
 }
+
+export const compressLayoutHistory = (
+  histories: History<Partial<AppState>>[]
+): string => {
+  // Puck rebuilds its runtime indexes from data when it restores a history.
+  const snapshots = histories.flatMap(({ id, state }) =>
+    state.data
+      ? [{ id, state: buildPuckHistoryState(state.data, state.ui) }]
+      : []
+  );
+  return lzstring.compress(JSON.stringify(snapshots));
+};

@@ -50,10 +50,12 @@ export const LayoutGenerationChat = ({
   chat,
   disabled,
   active,
+  showEditorSelection,
 }: {
   chat: ReturnType<typeof useLayoutGenerationChat>;
   disabled: boolean;
   active: boolean;
+  showEditorSelection?: boolean;
 }) => {
   const intent = React.useContext(IntentPageGenerationChatContext);
   const logRef = React.useRef<HTMLDivElement>(null);
@@ -196,6 +198,11 @@ export const LayoutGenerationChat = ({
                     )}
                     {message.text}
                   </p>
+                  {message.editorSelectionLabel && (
+                    <small className="local-editor-chat-message-selection">
+                      {message.editorSelectionLabel}
+                    </small>
+                  )}
                   {!!message.sections?.length && (
                     <ul
                       className="local-editor-chat-sections"
@@ -353,6 +360,7 @@ export const LayoutGenerationChat = ({
           chat={chat}
           disabled={disabled}
           active={active}
+          showEditorSelection={showEditorSelection}
           canCancel={
             chat.isStreaming || intent?.state.stage === "clarification"
           }

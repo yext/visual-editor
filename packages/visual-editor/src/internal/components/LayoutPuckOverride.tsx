@@ -10,7 +10,10 @@ import { useDocument } from "../../hooks/useDocument.tsx";
 import { isDeepEqual } from "../../utils/deepEqual.ts";
 import { DevLogger } from "../../utils/devLogger.ts";
 import { LayoutGenerationChatBridge } from "../layoutGeneration/chat/LayoutGenerationChatBridge.tsx";
-import { LayoutGenerationChatUiContext } from "../layoutGeneration/chat/contexts.tsx";
+import {
+  LayoutGenerationChatContext,
+  LayoutGenerationChatUiContext,
+} from "../layoutGeneration/chat/contexts.tsx";
 import {
   IntentPageGenerationChatContext,
   IntentPageGenerationContext,
@@ -28,8 +31,10 @@ export const LayoutPreviewOverride = ({
 }: {
   children: React.ReactNode;
 }) => {
+  const getPuck = useGetPuck();
   const intent = React.useContext(IntentPageGenerationChatContext);
   const ui = React.useContext(LayoutGenerationChatUiContext);
+  const canvas = React.useContext(LayoutGenerationChatContext);
   const hidePreview =
     ui?.chat.isPlanningIntentPage ||
     (intent?.eligible &&
@@ -49,7 +54,17 @@ export const LayoutPreviewOverride = ({
   return (
     <div
       hidden={!!hidePreview}
-      onClickCapture={preventLinkNavigation}
+      onClickCapture={(event) => {
+        preventLinkNavigation(event);
+        const target = event.target as Element;
+        if (
+          canvas &&
+          target.closest?.("[data-puck-component]") &&
+          getPuck().appState.ui.previewMode === "edit"
+        ) {
+          canvas.restoreSelectionContext();
+        }
+      }}
       onAuxClickCapture={preventLinkNavigation}
       style={{ display: hidePreview ? "none" : "contents" }}
     >
@@ -71,7 +86,7 @@ export const LayoutPuckOverride = ({
   const document = useDocument();
 
   const isGenerationActive = React.useContext(LayoutGenerationChatUiContext)
-    ?.chat.isGeneratingPage;
+    ?.chat.isStreaming;
   const intent = React.useContext(IntentPageGenerationContext);
   const isGenerationActiveRef = React.useRef(isGenerationActive);
   isGenerationActiveRef.current = isGenerationActive;
@@ -126,7 +141,7 @@ export const LayoutPuckOverride = ({
     return () => {
       active = false;
     };
-  }, [getPuck, streamDocument]);
+  }, [getPuck, streamDocument, isGenerationActive]);
 
   return (
     // Puck recreates wrappers for plugin overrides when its props change.

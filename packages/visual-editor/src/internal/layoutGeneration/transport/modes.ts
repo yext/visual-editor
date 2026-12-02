@@ -5,6 +5,7 @@ import {
   sectionEditResultSchema,
 } from "../workflows/edits/sectionEditTaskSchema.ts";
 import { compileSectionEditSchema } from "../workflows/edits/compileSectionEditSchema.ts";
+import { StrictOutputLimitError } from "../schema/strictSchema.ts";
 import { compileFullPageUpdateSchema } from "../workflows/fullPageUpdate/pageSchema.ts";
 import {
   fullPageUpdateResultSchema,
@@ -50,10 +51,9 @@ export const compileGenerationRequest = (
     return compileFullPageUpdateSchema(
       catalog,
       locales,
-      currentData as Content
+      currentData as Content,
+      context.selectedComponentId
     );
-  } else if (mode === "prepare") {
-    return compileGenerationPreparation(catalog, locales);
   } else if (mode === "plan") {
     const planner = compileEditPlanningSchema(
       catalog,
@@ -64,7 +64,44 @@ export const compileGenerationRequest = (
     return {
       ...planner,
       isBlankPage: false,
-      parseResponse: (text) => ({ plan: planner.parseResponse(text) }),
+      parseResponse: (text) => {
+        const plan = planner.parseResponse(text);
+        if (context.validationFeedback) {
+          // The repair attempt is spent. Let the section runner isolate any
+          // remaining compilation failures and apply independent tasks.
+          return { plan };
+        }
+        for (const task of plan.tasks) {
+          const insertions = task.structuralOperations.filter(
+            (operation) => operation.kind === "insert"
+          );
+          if (!insertions.length) {
+            continue;
+          }
+          try {
+            compileSectionEditSchema(
+              catalog,
+              locales,
+              currentData as Content,
+              task,
+              plan.sharedIntent
+            );
+          } catch (error) {
+            if (!(error instanceof StrictOutputLimitError)) {
+              // Other task compilation failures are reported by the section runner.
+              continue;
+            }
+            const componentTypes = [
+              ...new Set(
+                insertions.map((operation) => operation.componentType)
+              ),
+            ].join(", ");
+            const replanFeedback = `Task "${task.taskId}" cannot generate the planned insertion types (${componentTypes}) within the structured-output schema limits. ${error.message} Replan the same user request using fewer edited components and narrower insertion types. Prefer styling an existing component, inserting a text component that can carry the requested formatting, or inserting specific leaf components directly into an existing container when they can achieve the same result. Preserve the requested content and behavior.`;
+            return { plan, replanFeedback };
+          }
+        }
+        return { plan };
+      },
     };
   } else if (mode === "section") {
     const section = compileSectionEditSchema(
@@ -83,12 +120,33 @@ export const compileGenerationRequest = (
       parseResponse: (text) => ({ result: section.parseResponse(text) }),
     };
   } else {
-    return compileGenerationSchema(
-      catalog,
-      locales,
-      currentData as Content | undefined,
-      context.preparation
-    );
+    const compiled =
+      mode === "prepare"
+        ? compileGenerationPreparation(catalog, locales)
+        : compileGenerationSchema(
+            catalog,
+            locales,
+            currentData as Content | undefined,
+            context.preparation
+          );
+    // A blank page can only have the MainContent scaffold available for selection.
+    const selected = context.selectedComponentId
+      ? (currentData as Content | undefined)?.content.find(
+          (item) => item?.props?.id === context.selectedComponentId
+        )
+      : undefined;
+    return selected
+      ? {
+          ...compiled,
+          context: {
+            ...compiled.context,
+            editorSelection: {
+              componentId: selected.props.id,
+              componentType: selected.type,
+            },
+          },
+        }
+      : compiled;
   }
 };
 const acceptedSchema = z.strictObject({
@@ -103,6 +161,7 @@ const preparedSchema = z.strictObject({
 const planSchema = z.strictObject({
   type: z.literal("planned"),
   plan: sectionEditPlanSchema,
+  replanFeedback: z.string().optional(),
 });
 const resultSchema = z.strictObject({
   type: z.literal("section-result"),

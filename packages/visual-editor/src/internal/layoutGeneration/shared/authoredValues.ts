@@ -190,6 +190,8 @@ export const walkAuthored = (
   options: {
     /** Include system-owned slots for identity allocation and validation only. */
     identityOnly?: boolean;
+    /** Generated responses project visible authored slots only. */
+    skipManualBackups?: boolean;
     /** Visit each authored collection, including empty slots. */
     onCollection?: (collection: Collection) => void;
   } = {}
@@ -228,6 +230,7 @@ export const walkAuthored = (
         );
       }
       if (
+        !options.skipManualBackups &&
         config?.generation?.slottedItemSource &&
         isLinkedSource(component.props)
       ) {

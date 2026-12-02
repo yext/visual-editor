@@ -14,6 +14,7 @@ import {
   finalizeSlottedSource,
   isLinkedSource,
   isManagedCardCollection,
+  manualBackup,
   prepareSlottedSource,
 } from "../../shared/slottedItemSource.ts";
 import { buildEditInventory } from "./buildEditInventory.ts";
@@ -126,7 +127,19 @@ export const materializeSectionEdit = <T extends Content>(
       const { component, ...planned } = operation;
       return { ...planned, componentType: component.type };
     });
-  if (!isDeepEqual(structure, task.structuralOperations)) {
+  const plannedInsertions = new Map(
+    task.structuralOperations
+      .filter((operation) => operation.kind === "insert")
+      .map((operation) => [operation.insertionKey, operation])
+  );
+  const plannedStructure = task.structuralOperations.map((operation) => {
+    if (operation.kind !== "insert") {
+      return operation;
+    }
+    const { descendantTypes: _descendantTypes, ...placement } = operation;
+    return placement;
+  });
+  if (!isDeepEqual(structure, plannedStructure)) {
     throw new Error(
       "Section result changed the planned structural operations."
     );
@@ -170,7 +183,20 @@ export const materializeSectionEdit = <T extends Content>(
   };
   const changedIds = new Set<string>();
   const newComponents = new WeakSet<SavedComponent>();
-  const createComponent = (input: NewEditComponent): SavedComponent => {
+  const assertDescendantType = (
+    type: string,
+    allowed: ReadonlySet<string> | undefined
+  ) => {
+    if (allowed && !allowed.has(type)) {
+      throw new Error(
+        `Insertion contains unplanned descendant type "${type}".`
+      );
+    }
+  };
+  const createComponent = (
+    input: NewEditComponent,
+    allowed: ReadonlySet<string> | undefined
+  ): SavedComponent => {
     const config = Object.hasOwn(catalog.data.components, input.type)
       ? catalog.data.components[input.type]
       : undefined;
@@ -202,7 +228,10 @@ export const materializeSectionEdit = <T extends Content>(
       children.splice(
         0,
         children.length,
-        ...slot.components.map(createComponent)
+        ...slot.components.map((child) => {
+          assertDescendantType(child.type, allowed);
+          return createComponent(child, allowed);
+        })
       );
     }
     applyAuthoredValueEdits(
@@ -266,6 +295,9 @@ export const materializeSectionEdit = <T extends Content>(
       };
     };
     if (operation.kind === "insert") {
+      const descendantTypes = plannedInsertions.get(
+        operation.insertionKey
+      )?.descendantTypes;
       const { collection, owner, items } = collectionItems(
         operation.collection
       );
@@ -313,7 +345,40 @@ export const materializeSectionEdit = <T extends Content>(
       if (!managed) {
         requirePermission("insert", owner ?? null);
       }
-      const component = createComponent(operation.component);
+      const allowed = descendantTypes ? new Set(descendantTypes) : undefined;
+      const component = createComponent(operation.component, allowed);
+      if (allowed) {
+        walkAuthored(
+          catalog,
+          { content: [component] },
+          ({ component: child }) => {
+            if (child !== component) {
+              assertDescendantType(child.type, allowed);
+            }
+            if (
+              catalog.data.components[child.type].generation
+                ?.slottedItemSource &&
+              isLinkedSource(child.props)
+            ) {
+              // Backups are inherited, so discard a card whose complete subtree
+              // falls outside the plan instead of partially rewriting its slots.
+              child.props.manualSlots.CardSlot = manualBackup(child).filter(
+                (card) => {
+                  let inScope = true;
+                  walkAuthored(
+                    catalog,
+                    { content: [card] },
+                    ({ component }) => {
+                      inScope &&= allowed.has(component.type);
+                    }
+                  );
+                  return inScope;
+                }
+              );
+            }
+          }
+        );
+      }
       if (!managed) {
         requirePermission("insert", component);
       }

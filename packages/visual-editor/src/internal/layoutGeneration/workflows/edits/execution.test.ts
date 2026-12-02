@@ -27,8 +27,10 @@ import {
   materializeSectionEdit,
   preserveSectionEditResolution,
 } from "./applyEditsToLayout.ts";
+import { runEdits } from "./runEdits.ts";
 import { compileSectionEditSchema } from "./compileSectionEditSchema.ts";
 import { compileEditPlanningSchema } from "./sectionEditPlanningSchema.ts";
+import { createPuckGenerationCatalog } from "../../../../utils/createPuckGenerationCatalog.ts";
 
 const wirePlan = (plan: unknown) => {
   const fixture = editGenerationFixture();
@@ -65,6 +67,255 @@ afterEach(() => {
 });
 
 describe("planning and section execution requests", () => {
+  it("replans an oversized container insertion while preserving the original request", async () => {
+    const catalog = createPuckGenerationCatalog({
+      Section: {
+        fields: { content: { type: "slot", allow: ["Box", "Text"] } },
+      },
+      Box: {
+        nestedOnly: true,
+        fields: { content: { type: "slot", allow: ["Text", "Complex"] } },
+      },
+      Text: {
+        nestedOnly: true,
+        fields: { text: { type: "text" } },
+      },
+      Complex: {
+        nestedOnly: true,
+        layoutGenerationMetadata: {
+          props: z.object({ ["property".repeat(15_100)]: z.string() }),
+        },
+      },
+    });
+    const currentData = {
+      content: [{ type: "Section", props: { id: "section", content: [] } }],
+    };
+    const makePlan = (descendantTypes?: string[]) =>
+      planningResponse(
+        editPlan([
+          editTask(
+            "section",
+            [],
+            [
+              {
+                kind: "insert",
+                insertionKey: "image-overlay",
+                componentType: "Box",
+                descendantTypes,
+                collection: { ownerId: "section", slotPath: "/content" },
+                anchor: { position: "end" },
+              },
+            ]
+          ),
+        ]),
+        catalog,
+        currentData
+      );
+    const request = "Add a dark overlay with a title and description.";
+    modelResponder
+      .mockResolvedValueOnce(completedProvider(makePlan()))
+      .mockResolvedValueOnce(completedProvider(makePlan(["Text"])));
+
+    const requestPlan = async (validationFeedback?: string) => {
+      const attempt = executionHarness(
+        {
+          mode: "plan",
+          layoutId: "overlay",
+          currentData,
+          messages: [{ role: "user", content: request }],
+          validationFeedback,
+        },
+        catalog
+      );
+      await attempt.run();
+      if (attempt.error) {
+        throw attempt.error;
+      }
+      return attempt.events()[0];
+    };
+    const first = await requestPlan();
+    if (first.type !== "planned" || !first.replanFeedback) {
+      throw new Error("Expected a plan and repair feedback.");
+    }
+    const result = await requestPlan(first.replanFeedback);
+
+    const attempts = modelResponder.mock.calls.map(([body]) =>
+      JSON.parse(body.input.at(-1)!.content)
+    );
+    expect(attempts.map((attempt) => attempt.request)).toEqual([
+      request,
+      request,
+    ]);
+    expect(attempts[1].validationFeedback).toContain(
+      "planned insertion types (Box)"
+    );
+    expect(attempts[1].validationFeedback).toContain("120000 name characters");
+    expect(result).toMatchObject({
+      type: "planned",
+      plan: {
+        tasks: [
+          {
+            structuralOperations: [
+              { componentType: "Box", descendantTypes: ["Text"] },
+            ],
+          },
+        ],
+      },
+    });
+    if (result.type !== "planned") {
+      throw new Error("Expected a repaired plan.");
+    }
+    const task = result.plan.tasks[0];
+    const compiled = compileSectionEditSchema(
+      catalog,
+      ["en"],
+      currentData,
+      task
+    );
+    expect(compiled.availableComponentNames).toEqual(["Box", "Text"]);
+    const response = {
+      taskId: task.taskId,
+      sectionId: "section",
+      updates: [],
+      insertions: [
+        {
+          insertionKey: "image-overlay",
+          component: {
+            type: "Box",
+            props: {
+              content: [
+                { type: "Text", props: { text: "The requested overlay copy" } },
+              ],
+            },
+          },
+        },
+      ],
+    };
+    const generated = compiled.parseResponse(JSON.stringify(response));
+    const applied = materializeSectionEdit(
+      catalog,
+      currentData,
+      task,
+      generated
+    );
+    expect(applied.content[0].props.content).toMatchObject([
+      {
+        type: "Box",
+        props: {
+          content: [
+            { type: "Text", props: { text: "The requested overlay copy" } },
+          ],
+        },
+      },
+    ]);
+    const unplanned = structuredClone(generated);
+    const insertion = unplanned.operations[0];
+    if (insertion.kind !== "insert") {
+      throw new Error("Expected an overlay insertion.");
+    }
+    insertion.component.slots[0].components[0].type = "Complex";
+    expect(() =>
+      materializeSectionEdit(catalog, currentData, task, unplanned)
+    ).toThrow('unplanned descendant type "Complex"');
+  });
+
+  it.each(["still oversized", "malformed"])(
+    "applies independent edits when the replan is %s",
+    async (repair) => {
+      const catalog = createPuckGenerationCatalog({
+        Section: {
+          fields: {
+            text: { type: "text" },
+            content: { type: "slot", allow: ["Complex"] },
+          },
+        },
+        Complex: {
+          nestedOnly: true,
+          layoutGenerationMetadata: {
+            props: z.object({ ["property".repeat(15_100)]: z.string() }),
+          },
+        },
+      });
+      const currentData = {
+        content: [
+          {
+            type: "Section",
+            props: { id: "first", content: [], text: "First" },
+          },
+          {
+            type: "Section",
+            props: { id: "second", content: [], text: "Second" },
+          },
+        ],
+      };
+      const oversized = editTask(
+        "first",
+        [],
+        [
+          {
+            kind: "insert",
+            insertionKey: "large",
+            componentType: "Complex",
+            collection: { ownerId: "first", slotPath: "/content" },
+            anchor: { position: "end" },
+          },
+        ]
+      );
+      const independent = editTask("second", ["second"]);
+      const plan = planningResponse(
+        editPlan([oversized, independent]),
+        catalog,
+        currentData
+      );
+      modelResponder
+        .mockResolvedValueOnce(completedProvider(plan))
+        .mockResolvedValueOnce(
+          completedProvider(repair === "malformed" ? {} : plan)
+        )
+        .mockResolvedValueOnce(
+          completedProvider(editResponse(independent, "/text", "Updated"))
+        );
+
+      let applied = currentData;
+      const result = await runEdits({
+        layoutId: "page",
+        currentData,
+        messages: [
+          {
+            role: "user",
+            content: "Add a component and update the second section",
+          },
+        ],
+        signal: new AbortController().signal,
+        active: () => true,
+        request: async (payload) => {
+          const attempt = executionHarness(payload, catalog);
+          await attempt.run();
+          if (attempt.error) {
+            throw attempt.error;
+          }
+          return attempt.events()[0];
+        },
+        selectedComponentId: null,
+        canvas: {
+          read: () => applied,
+          commitSection: async (task, edit) => {
+            applied = materializeSectionEdit(catalog, applied, task, edit!);
+          },
+        },
+        onProgress: vi.fn(),
+        onOutcome: vi.fn(),
+      });
+
+      expect(modelResponder).toHaveBeenCalledTimes(3);
+      expect(result?.outcomes).toMatchObject([
+        { taskId: oversized.taskId, status: "failed" },
+        { taskId: independent.taskId, status: "applied" },
+      ]);
+      expect(applied.content[1].props.text).toBe("Updated");
+    }
+  );
+
   it("plans against current inventory, captured selection and conversation history", async () => {
     const h = harness();
     const ids = createRequestLocalIds(

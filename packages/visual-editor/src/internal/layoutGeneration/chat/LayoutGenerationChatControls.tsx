@@ -1,8 +1,45 @@
 import { pt } from "../../../utils/i18n/platform.ts";
-import { Send, Square } from "lucide-react";
+import { createUsePuck } from "@puckeditor/core";
+import { Send, Square, X } from "lucide-react";
 import React from "react";
+import { selectionLabel } from "./chatSelection.ts";
 import { LayoutGenerationChatDraftContext } from "./contexts.tsx";
+import type { LayoutGenerationChatCanvas } from "./LayoutGenerationChatCanvas.ts";
 import type { useLayoutGenerationChat } from "./useLayoutGenerationChat.ts";
+
+const usePuck = createUsePuck();
+
+const SelectionChip = ({
+  canvas,
+  onClear,
+}: {
+  canvas: LayoutGenerationChatCanvas;
+  onClear: () => void;
+}) => {
+  const dismissedId = React.useSyncExternalStore(
+    canvas.subscribe,
+    canvas.getDismissedSelectionId
+  );
+  const label = usePuck((puck) => selectionLabel(puck, dismissedId));
+  return label ? (
+    <div className="local-editor-chat-selection">
+      <span title={label}>{label}</span>
+      <button
+        type="button"
+        aria-label={pt(
+          "layoutGenerationChat.clearSelectedContext",
+          "Clear selected component from chat"
+        )}
+        onClick={() => {
+          canvas.dismissSelection();
+          onClear();
+        }}
+      >
+        <X size={13} aria-hidden="true" />
+      </button>
+    </div>
+  ) : null;
+};
 
 /** Keep keystrokes local to the composer, away from the transcript and Puck. */
 export const LayoutGenerationChatComposer = ({
@@ -10,11 +47,13 @@ export const LayoutGenerationChatComposer = ({
   disabled,
   active,
   canCancel = chat.isStreaming,
+  showEditorSelection,
 }: {
   chat: ReturnType<typeof useLayoutGenerationChat>;
   disabled: boolean;
   active: boolean;
   canCancel?: boolean;
+  showEditorSelection?: boolean;
 }) => {
   const draftState = React.useContext(LayoutGenerationChatDraftContext);
   if (!draftState) {
@@ -84,6 +123,12 @@ export const LayoutGenerationChatComposer = ({
         }
       }}
     >
+      {showEditorSelection && (
+        <SelectionChip
+          canvas={chat.canvas}
+          onClear={() => promptRef.current?.focus()}
+        />
+      )}
       <textarea
         ref={promptRef}
         rows={3}

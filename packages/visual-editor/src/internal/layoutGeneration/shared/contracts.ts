@@ -14,6 +14,8 @@ import type {
 import type { GenerationPreparation } from "../workflows/fullPageGeneration/preparationContracts.ts";
 import type { ModelTransport } from "../transport/modelTransport.ts";
 import type { Content } from "./authoredValues.ts";
+import type { StreamFields } from "../../../types/entityFields.ts";
+import type { StreamDocument } from "../../../utils/types/StreamDocument.ts";
 
 export type GenerationDiagnostics = {
   schemaOmissions?: (details: object) => void;
@@ -27,6 +29,11 @@ export type GenerationEnvironment = {
   model: string;
   catalog: PuckGenerationCatalog;
   locales: string[];
+  entity?: {
+    fields: StreamFields;
+    streamDocument: StreamDocument;
+    locale?: string;
+  };
   transport: ModelTransport;
   diagnostics: GenerationDiagnostics;
 };
@@ -54,6 +61,8 @@ type RequestContext = {
   messages: ConversationMessage[];
   /** The latest canvas data for this request. */
   currentData: Content;
+  /** The component included as editor context for the current manual turn. */
+  selectedComponentId?: string | null;
   /** Bounded validation feedback for one repair attempt. */
   validationFeedback?: string;
 };
@@ -94,7 +103,7 @@ export type GenerationResult =
   | { type: "fullPageUpdated"; text: string; result: FullPageUpdateResult }
   | { type: "prepared"; preparation: GenerationPreparation }
   | { type: "accepted"; text: string; spec: { content: any[] } | null }
-  | { type: "planned"; plan: SectionEditPlan }
+  | { type: "planned"; plan: SectionEditPlan; replanFeedback?: string }
   | { type: "section-result"; result: SectionEditResult };
 
 /** A turn supplies execution and cancellation without depending on a transport. */

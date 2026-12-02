@@ -164,32 +164,6 @@ export const LocalEditorPreview = ({
           transform: translateX(0);
         }
       `}</style>
-      <button
-        className="visual-editor-local-preview-close"
-        type="button"
-        onClick={onClose}
-        style={{
-          position: "fixed",
-          top: "16px",
-          right: 0,
-          zIndex: 1,
-          appearance: "none",
-          border: "1px solid rgba(255, 255, 255, 0.2)",
-          borderRadius: "999px 0 0 999px",
-          background: "rgba(17, 17, 17, 0.88)",
-          boxShadow: "0 2px 12px rgba(0, 0, 0, 0.2)",
-          color: "#fff",
-          cursor: "pointer",
-          font: "inherit",
-          fontWeight: 600,
-          padding: "8px 14px 8px 9px",
-        }}
-      >
-        <span aria-hidden="true" style={{ marginRight: "8px" }}>
-          ‹
-        </span>
-        Close Preview
-      </button>
 
       {previewError ? (
         <PreviewStatus title="Unable to open preview" body={previewError} />
@@ -209,6 +183,32 @@ export const LocalEditorPreview = ({
           />
         </SectionLibraryVisualEditorProvider>
       )}
+      <button
+        className="visual-editor-local-preview-close"
+        type="button"
+        onClick={onClose}
+        style={{
+          position: "fixed",
+          top: "16px",
+          right: 0,
+          zIndex: 2147483647,
+          appearance: "none",
+          border: "1px solid rgba(255, 255, 255, 0.2)",
+          borderRadius: "999px 0 0 999px",
+          background: "rgba(17, 17, 17, 0.88)",
+          boxShadow: "0 2px 12px rgba(0, 0, 0, 0.2)",
+          color: "#fff",
+          cursor: "pointer",
+          font: "inherit",
+          fontWeight: 600,
+          padding: "8px 14px 8px 9px",
+        }}
+      >
+        <span aria-hidden="true" style={{ marginRight: "8px" }}>
+          ‹
+        </span>
+        Close Preview
+      </button>
     </div>
   );
 };

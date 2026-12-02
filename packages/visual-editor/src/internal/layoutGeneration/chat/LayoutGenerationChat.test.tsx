@@ -10,12 +10,17 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { reportChatDiagnostic } from "../../../local-editor/generationDiagnostics.ts";
 import type { SectionEditTask } from "../workflows/edits/types.ts";
-import type { GenerationResult } from "../shared/contracts.ts";
+import type {
+  GenerationEnvironment,
+  GenerationResult,
+  LayoutGenerationRequest,
+} from "../shared/contracts.ts";
 import { GenerationError } from "../shared/generationErrors.ts";
 import {
   ChatHarness,
   chatConfig,
   generatedContent,
+  layout,
   openChat,
 } from "../testing/chatFixtures.tsx";
 import {
@@ -25,7 +30,10 @@ import {
 import { slottedFixture } from "../testing/slottedFixtures.ts";
 import { executeGeneration } from "../transport/executeGeneration.ts";
 import { LayoutGenerationChatCanvas } from "./LayoutGenerationChatCanvas.ts";
-import { LayoutGenerationChatUiContext } from "./contexts.tsx";
+import {
+  LayoutGenerationChatContext,
+  LayoutGenerationChatUiContext,
+} from "./contexts.tsx";
 
 vi.mock("../transport/executeGeneration.ts", () => ({
   executeGeneration: vi.fn(),
@@ -54,6 +62,90 @@ const submit = async () => {
   );
 };
 afterEach(() => vi.unstubAllGlobals());
+
+it("uses the visible selection at send time and restores dismissed context on a canvas click", async () => {
+  const respond = vi.fn(async (_request): Promise<GenerationResult> => ({
+    type: "planned",
+    plan: {
+      intent: "conversation",
+      text: "Response",
+      clarification: null,
+      globalStyleGuidance: null,
+      limitations: null,
+      sharedIntent: "",
+      tasks: [],
+    },
+  }));
+  stubGenerationExecutor(respond);
+  const data = layout();
+  data.content[0].props.content.push({
+    type: "Group",
+    props: {
+      id: "group",
+      content: [{ type: "Heading", props: { id: "nested", text: "Nested" } }],
+    },
+  });
+  let canvas!: LayoutGenerationChatCanvas;
+  const Capture = () => {
+    canvas = React.useContext(LayoutGenerationChatContext)!;
+    return null;
+  };
+  render(
+    <ChatHarness
+      initialData={data}
+      config={{
+        components: {
+          ...chatConfig.components,
+          Group: { ...chatConfig.components.MainContent, label: "Group" },
+        },
+      }}
+    >
+      <Capture />
+    </ChatHarness>
+  );
+  openChat();
+  const transcript = within(
+    screen.getByRole("log", { name: "Generation conversation" })
+  );
+  const label = "Selected: Section 2 > Heading";
+  const selectNested = () =>
+    fireEvent.click(screen.getByText("Nested", { selector: "h2" }));
+  const send = (text: string) => {
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Describe what you want" }),
+      { target: { value: text } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  };
+
+  selectNested();
+  expect(screen.getByText(label)).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Clear selected component from chat" })
+  );
+  expect(screen.queryByText(label)).toBeNull();
+  expect(canvas.selectedComponentId).toBe("nested");
+  send("Help me choose");
+  await screen.findByText("Response");
+  expect(respond.mock.calls[0][0]).toMatchObject({ selectedComponentId: null });
+  expect(transcript.queryByText(/^Selected:/)).toBeNull();
+
+  selectNested();
+  expect(screen.getByText(label)).toBeTruthy();
+  send("Update this heading");
+  fireEvent.click(screen.getByText("Original", { selector: "h2" }));
+  expect(screen.getByText("Selected: Section 1 > Heading")).toBeTruthy();
+  await waitFor(() =>
+    expect(transcript.getAllByText("Response")).toHaveLength(2)
+  );
+  expect(respond.mock.calls[1][0]).toMatchObject({
+    selectedComponentId: "nested",
+  });
+  expect(transcript.getByText(label).parentElement?.textContent).toContain(
+    "Update this heading"
+  );
+  expect(transcript.queryByText("Selected: Section 1 > Heading")).toBeNull();
+});
 
 describe("strict generation in the editor", () => {
   it("reports browser resolver errors with the candidate and generation correlation", async () => {
@@ -241,7 +333,7 @@ describe("strict generation in the editor", () => {
     attach.mockRestore();
   });
 
-  it.each(["entity", "locale"])(
+  it.each(["layout", "locale"])(
     "still cancels a request when the actual %s changes",
     async (context) => {
       const pending = deferredGeneration();
@@ -259,7 +351,7 @@ describe("strict generation in the editor", () => {
       editor.rerender(
         <ChatHarness
           initialData={{ root: {}, content: [] }}
-          entityId={context === "entity" ? "two" : "one"}
+          layoutId={context === "layout" ? "other" : "location"}
           locale={context === "locale" ? "fr" : "en"}
         />
       );
@@ -461,4 +553,94 @@ it("does not rerender editor context consumers when typing a draft", async () =>
   }
   expect((prompt as HTMLTextAreaElement).value).toBe("Next message");
   expect(editorRender).not.toHaveBeenCalled();
+});
+
+it("when the preview entity changes then generation completes with its original sample and follow-up prompts use the current sample", async () => {
+  const firstEntity: NonNullable<GenerationEnvironment["entity"]> = {
+    fields: { fields: [] },
+    streamDocument: { id: "one", name: "First entity", locale: "en" },
+  };
+  const secondEntity: NonNullable<GenerationEnvironment["entity"]> = {
+    fields: { fields: [] },
+    streamDocument: { id: "two", name: "Second entity", locale: "en" },
+  };
+  const preparation = deferredGeneration();
+  const pending = deferredGeneration();
+  const followup = deferredGeneration();
+  let generationSignal!: AbortSignal;
+  const respond = vi.fn(
+    (request: LayoutGenerationRequest, signal: AbortSignal) => {
+      generationSignal = signal;
+      return request.mode === "prepare"
+        ? preparation.promise
+        : request.mode === "create"
+          ? pending.promise
+          : followup.promise;
+    }
+  );
+  stubGenerationExecutor(respond);
+  const resolvedEntity = vi.fn();
+  const config: typeof chatConfig = {
+    ...chatConfig,
+    components: {
+      ...chatConfig.components,
+      Heading: {
+        ...chatConfig.components.Heading,
+        resolveData: (data, params) => {
+          resolvedEntity(params.metadata?.streamDocument?.id);
+          return data;
+        },
+      },
+    },
+  };
+  const initialData = { root: {}, content: [] };
+  const editor = render(
+    <ChatHarness
+      config={config}
+      initialData={initialData}
+      entity={firstEntity}
+    />
+  );
+  await submit();
+  await waitFor(() => expect(respond).toHaveBeenCalledOnce());
+  editor.rerender(
+    <ChatHarness
+      config={config}
+      initialData={initialData}
+      entityId="two"
+      entity={secondEntity}
+    />
+  );
+  expect(generationSignal.aborted).toBe(false);
+  expect(respond).toHaveBeenCalledOnce();
+  await act(async () =>
+    preparation.resolve({
+      type: "prepared",
+      preparation: {
+        question: null,
+        translationMode: "defaultOnly",
+        cardCounts: [],
+      },
+    })
+  );
+  await waitFor(() => expect(respond).toHaveBeenCalledTimes(2));
+  expect(
+    vi
+      .mocked(executeGeneration)
+      .mock.calls.find(([request]) => request.mode === "create")![1].entity
+  ).toBe(firstEntity);
+  await act(async () =>
+    pending.resolve(accepted("Generated heading", "Created"))
+  );
+  await screen.findByText("Generated heading", { selector: "h2" });
+  expect(resolvedEntity).toHaveBeenLastCalledWith("two");
+  await submit();
+  await waitFor(() => expect(respond).toHaveBeenCalledTimes(3));
+  expect(
+    vi
+      .mocked(executeGeneration)
+      .mock.calls.findLast(([request]) => request.mode === "plan")![1].entity
+  ).toBe(secondEntity);
+  editor.unmount();
+  await act(async () => followup.resolve(accepted("Ignored")));
 });
