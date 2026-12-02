@@ -84,9 +84,7 @@ import { heroPhoneSlotMigration } from "./0082_hero_phone_slot.ts";
 import { photoGalleryItemSource } from "./0083_photo_gallery_item_source.ts";
 import { locatorDistanceUnit } from "./0084_locator_distance_unit.ts";
 import { addLocatorAutoSearch } from "./0085_locator_auto_search.ts";
-import { semanticThemeRoles } from "./0086_semantic_theme_roles.ts";
-import { unifiedBackgrounds } from "./0087_unified_backgrounds.ts";
-import { preserveHeadingTags } from "./0088_preserve_heading_tags.ts";
+import { themeComponentProps } from "./0086_theme_component_props.ts";
 
 // To add a migration:
 // Create a new file in this directory that exports a Migration
@@ -180,7 +178,5 @@ export const migrationRegistry: MigrationRegistry = [
   photoGalleryItemSource,
   locatorDistanceUnit,
   addLocatorAutoSearch,
-  semanticThemeRoles,
-  unifiedBackgrounds,
-  preserveHeadingTags,
+  themeComponentProps,
 ];

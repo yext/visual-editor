@@ -45,7 +45,7 @@ describe("migrate", () => {
       },
     };
     const data: Parameters<typeof migrate>[1] = {
-      root: { props: { version: 83 } },
+      root: { props: { version: 85 } },
       content: [
         { type: "HeadingText", props: { id: "heading", styles: { level: 1 } } },
         {
