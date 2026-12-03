@@ -87,7 +87,7 @@ function mount(
   return {
     ...view,
     getPuck: () => getPuck(),
-    search: screen.getByRole("searchbox", { name: "Search blocks" }),
+    search: screen.getByRole("searchbox"),
   };
 }
 const visibleNames = () =>
@@ -324,7 +324,14 @@ it("waits for preview styles before revealing the tooltip", async () => {
   expect(tooltip.textContent).not.toContain("Loading preview");
 });
 
-it("when sections are saved, then search shows native drawer items", (): void => {
+it("when the Local Editor has saved sections then only those sections appear in the drawer", (): void => {
+  const native = mount();
+  const nativeHandle = screen
+    .getByTestId("drawer-item:Heading")
+    .querySelector("svg")?.outerHTML;
+  expect(nativeHandle).toBeDefined();
+  native.unmount();
+
   const sections: SavedSection[] = [
     {
       id: "available",
@@ -355,6 +362,9 @@ it("when sections are saved, then search shows native drawer items", (): void =>
       >
         <SavedSectionEditorContext.Provider
           value={{
+            advancedOptions: false,
+            setAdvancedOptions: vi.fn(),
+            isStructureFixed: (): boolean => false,
             getSavedSectionType: (section: SavedSection): string | undefined =>
               section.id === "available" ? "SavedSection-available" : undefined,
           }}
@@ -364,10 +374,16 @@ it("when sections are saved, then search shows native drawer items", (): void =>
       </SavedSectionsContext.Provider>
     )
   );
-  const nativeHandle = screen
-    .getByTestId("drawer-item:Heading")
-    .querySelector("svg");
-  expect(nativeHandle).not.toBeNull();
+  expect(visibleNames()).toEqual([
+    "drawer-item:SavedSection-available",
+    "drawer-item:Address",
+  ]);
+  expect(search).toBe(
+    screen.getByRole("searchbox", { name: "Search saved sections" })
+  );
+  fireEvent.change(search, { target: { value: "Heading" } });
+  expect(visibleNames()).toEqual([]);
+  expect(screen.getByRole("status").textContent).toBe("No matches found.");
 
   fireEvent.change(search, { target: { value: "cafe menu" } });
   expect(screen.getByRole("heading", { name: "Saved sections" })).toBeTruthy();
@@ -376,7 +392,7 @@ it("when sections are saved, then search shows native drawer items", (): void =>
   const row = screen.getByTestId("drawer-item:SavedSection-available");
   expect(row.textContent).toBe("Café menu");
   expect(row.className).not.toContain("disabled");
-  expect(row.querySelector("svg")?.outerHTML).toBe(nativeHandle?.outerHTML);
+  expect(row.querySelector("svg")?.outerHTML).toBe(nativeHandle);
   expect(screen.queryByRole("button", { name: /insert/i })).toBeNull();
   expect(
     row.contains(screen.getByRole("button", { name: "Delete Café menu" }))
@@ -409,4 +425,16 @@ it("when sections are saved, then search shows native drawer items", (): void =>
   } finally {
     confirm.mockRestore();
   }
+});
+
+it("when the Local Editor catalog is empty then the drawer shows an empty state", (): void => {
+  mount(config, (editor): React.ReactElement => (
+    <SavedSectionsContext.Provider
+      value={{ sections: [], saveSection: vi.fn(), deleteSection: vi.fn() }}
+    >
+      {editor}
+    </SavedSectionsContext.Provider>
+  ));
+  expect(visibleNames()).toEqual([]);
+  expect(screen.getByRole("status").textContent).toBe("No saved sections yet.");
 });

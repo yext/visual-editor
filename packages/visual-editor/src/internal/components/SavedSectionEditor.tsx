@@ -18,6 +18,7 @@ import { buildPuckHistoryState } from "../utils/buildPuckHistoryState.ts";
 import {
   canSaveSection,
   getSavedSectionDestination,
+  getSavedSectionStructure,
   isSavedSectionCompatible,
   prepareSavedSectionInsert,
   snapshotSavedSection,
@@ -55,7 +56,12 @@ export const SaveSectionAction = ({
     <ActionBar.Action
       label={pt("actions.saveSection", "Save section")}
       onClick={(): void => {
-        const name = window.prompt(pt("savedSectionName", "Section name"));
+        const name = window.prompt(
+          pt("savedSectionName", "Section name"),
+          selected.props.savedSectionName ??
+            selected.props.generatedSectionName ??
+            ""
+        );
         if (name === null) {
           return;
         }
@@ -96,6 +102,7 @@ export const SavedSectionEditor = ({
 }): React.ReactElement => {
   const getPuck = useGetPuck();
   const sections = useContext(SavedSectionsContext)?.sections;
+  const [advancedOptions, setAdvancedOptions] = React.useState(false);
   const previewMode = usePuck((puck) =>
     sections?.length ? puck.appState.ui.previewMode : undefined
   );
@@ -120,13 +127,64 @@ export const SavedSectionEditor = ({
     },
     [getPuck]
   );
+  const isStructureFixed = useCallback(
+    (componentId: string): boolean => {
+      const { appState, config } = getPuck();
+      return getSavedSectionStructure(appState.data, config).fixedIds.has(
+        componentId
+      );
+    },
+    [getPuck]
+  );
 
   useEffect((): (() => void) | undefined => {
     if (!actionRef) {
       return;
     }
     let mounted = true;
-    actionRef.current = (action, _, before): void => {
+    actionRef.current = (action, after, before): void => {
+      if (
+        action.type === "move" ||
+        action.type === "reorder" ||
+        action.type === "insert" ||
+        action.type === "remove" ||
+        action.type === "duplicate"
+      ) {
+        const { fixedIds } = getSavedSectionStructure(
+          before.data,
+          getPuck().config
+        );
+        const zones = "sourceZone" in action ? [action.sourceZone] : [];
+        if ("destinationZone" in action) {
+          zones.push(action.destinationZone);
+        }
+        if (action.type === "remove") {
+          zones.push(action.zone);
+        }
+        if (
+          zones.some((zone): boolean => fixedIds.has(zone.split(":", 1)[0]))
+        ) {
+          // Puck's Outline uses static slot rules. Restore a rejected drop before it reaches history.
+          queueMicrotask((): void => {
+            if (!mounted) {
+              return;
+            }
+            const { appState, dispatch } = getPuck();
+            if (appState.data === after.data) {
+              dispatch({
+                type: "set",
+                state: buildPuckHistoryState(before.data, {
+                  ...before.ui,
+                  isDragging: false,
+                }),
+                recordHistory:
+                  action.recordHistory !== false || action.type === "move",
+              });
+            }
+          });
+          return;
+        }
+      }
       if (
         action.type !== "insert" ||
         !isSavedSectionDrawerType(action.componentType)
@@ -169,7 +227,13 @@ export const SavedSectionEditor = ({
             config,
             destination,
             index,
-            section.component,
+            {
+              ...section.component,
+              props: {
+                ...section.component.props,
+                savedSectionName: section.name,
+              },
+            },
             targetStreamDocument
           );
           // Puck debounces native drag history. Record the real tree in the same edit.
@@ -253,7 +317,14 @@ export const SavedSectionEditor = ({
     return <>{children}</>;
   }
   return (
-    <SavedSectionEditorContext.Provider value={{ getSavedSectionType }}>
+    <SavedSectionEditorContext.Provider
+      value={{
+        getSavedSectionType,
+        isStructureFixed,
+        advancedOptions,
+        setAdvancedOptions,
+      }}
+    >
       {children}
     </SavedSectionEditorContext.Provider>
   );

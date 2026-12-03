@@ -158,7 +158,7 @@ function SearchableBlocks(): React.ReactElement {
   }, [dragging, closePreview]);
 
   const terms = normalized(query).trim().split(/\s+/).filter(Boolean);
-  const groups = blockGroups(config, categories)
+  const groups = (savedSections ? [] : blockGroups(config, categories))
     .map((group) => ({
       ...group,
       componentIds: group.componentIds.filter((componentId) => {
@@ -184,6 +184,9 @@ function SearchableBlocks(): React.ReactElement {
       }) ?? [])
     : [];
   const searching = terms.length > 0;
+  const searchLabel = savedSections
+    ? pt("searchSavedSections", "Search saved sections")
+    : pt("searchBlocks", "Search blocks");
   const clear = () => {
     closePreview();
     setQuery("");
@@ -191,18 +194,14 @@ function SearchableBlocks(): React.ReactElement {
   };
   return (
     <div className="ve-block-library">
-      <div
-        className="ve-block-search"
-        role="search"
-        aria-label={pt("searchBlocks", "Search blocks")}
-      >
+      <div className="ve-block-search" role="search" aria-label={searchLabel}>
         <div className="ve-block-search-input">
           <Search size={16} aria-hidden="true" />
           <input
             ref={input}
             type="search"
-            aria-label={pt("searchBlocks", "Search blocks")}
-            placeholder={pt("searchBlocks", "Search blocks")}
+            aria-label={searchLabel}
+            placeholder={searchLabel}
             value={query}
             onFocus={closePreview}
             onChange={(event) => {
@@ -232,7 +231,9 @@ function SearchableBlocks(): React.ReactElement {
       <div className="ve-block-search-results">
         {!groups.length && !matchingSavedSections.length && (
           <p role="status" className="ve-block-search-empty">
-            {pt("noMatchesFound", "No matches found.")}
+            {savedSections && !searching
+              ? pt("noSavedSections", "No saved sections yet.")
+              : pt("noMatchesFound", "No matches found.")}
           </p>
         )}
         {savedSections &&

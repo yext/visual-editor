@@ -54,6 +54,7 @@ import {
 } from "./LayoutPuckOverride.tsx";
 import { SaveSectionAction } from "./SavedSectionEditor.tsx";
 import { withSavedSectionDrawers } from "./savedSectionDrawerConfig.ts";
+import { SavedSectionEditorContext } from "./savedSectionEditorContext.ts";
 
 const devLogger = new DevLogger();
 const usePuck = createUsePuck();
@@ -358,7 +359,7 @@ export const InternalLayoutEditor = ({
   }, [puckConfig, i18n.language]);
   const editorConfig = React.useMemo(
     (): typeof translatedPuckConfigWithRootFields =>
-      savedSections?.length
+      savedSections
         ? withSavedSectionDrawers(
             translatedPuckConfigWithRootFields,
             savedSections
@@ -492,6 +493,16 @@ export const InternalLayoutEditor = ({
             },
             actionBar: ({ children, label, parentAction, dragHandle }) => {
               const getPuck = useGetPuck();
+              const savedSectionEditor = React.useContext(
+                SavedSectionEditorContext
+              );
+              const structureFixed = usePuck(
+                (state): boolean =>
+                  !!state.selectedItem &&
+                  !!savedSectionEditor?.isStructureFixed(
+                    state.selectedItem.props.id
+                  )
+              );
               const { appState } = getPuck();
               const itemSelectorState = usePuck(
                 (s) => s.appState.ui.itemSelector
@@ -555,6 +566,15 @@ export const InternalLayoutEditor = ({
                         "Failed to paste: Invalid component data."
                       )
                     );
+                    return;
+                  }
+                  if (
+                    getPuck().getItemBySelector(appState.ui.itemSelector)?.props
+                      .id !== selectedComponent.props.id ||
+                    savedSectionEditor?.isStructureFixed(
+                      selectedComponent.props.id
+                    )
+                  ) {
                     return;
                   }
 
@@ -636,15 +656,17 @@ export const InternalLayoutEditor = ({
                   >
                     <ClipboardCopyIcon size={16} />
                   </ActionBar.Action>
-                  <ActionBar.Action
-                    label={pt(
-                      "actions.pasteFromClipboard",
-                      "Paste from Clipboard"
-                    )}
-                    onClick={pasteFromClipboard}
-                  >
-                    <ClipboardPasteIcon size={16} />
-                  </ActionBar.Action>
+                  {!structureFixed && (
+                    <ActionBar.Action
+                      label={pt(
+                        "actions.pasteFromClipboard",
+                        "Paste from Clipboard"
+                      )}
+                      onClick={pasteFromClipboard}
+                    >
+                      <ClipboardPasteIcon size={16} />
+                    </ActionBar.Action>
+                  )}
                   <SaveSectionAction disabled={layoutGenerationActive} />
                 </>
               );

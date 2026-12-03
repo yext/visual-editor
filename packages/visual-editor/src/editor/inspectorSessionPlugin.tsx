@@ -3,6 +3,13 @@ import { createUsePuck, useGetPuck, type Plugin } from "@puckeditor/core";
 
 const usePuck = createUsePuck();
 
+export const GeneratedSectionStylesContext = React.createContext(false);
+
+/** Check whether a section library should show only its allowed style controls. */
+export function useRestrictedGeneratedSectionStyles(): boolean {
+  return React.useContext(GeneratedSectionStylesContext);
+}
+
 // Puck can temporarily retain indexes for nodes removed by history; verify against authored data too.
 function containsComponent(value: unknown, id: string): boolean {
   if (!value || typeof value !== "object") return false;

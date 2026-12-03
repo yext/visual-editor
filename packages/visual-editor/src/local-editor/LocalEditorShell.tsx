@@ -722,7 +722,16 @@ export const LocalEditorShell = ({
                     !generationEnvironment
                   }
                 >
-                  <SavedSectionsProvider key={routePath} routePath={routePath}>
+                  <SavedSectionsProvider
+                    key={routePath}
+                    routePath={routePath}
+                    config={activeConfig}
+                    defaultLayout={
+                      selectedMode === "layout"
+                        ? selectedLayoutDefaults?.defaultLayoutData
+                        : undefined
+                    }
+                  >
                     <Editor
                       key={editorKey}
                       document={streamDocument}

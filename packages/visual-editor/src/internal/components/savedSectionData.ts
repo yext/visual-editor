@@ -1,5 +1,6 @@
 import {
   resolveAllData,
+  walkTree,
   type ComponentData,
   type Config,
   type Data,
@@ -28,6 +29,10 @@ type SavedSectionDestination = {
 };
 
 const rootZone = "root:default-zone";
+const savedSectionStructures = new WeakMap<
+  Data,
+  { config: Config; fixedIds: Set<string>; descendantIds: Set<string> }
+>();
 const excludedTypes = new Set([
   ...mainContentDisallowedComponents,
   "AdvancedSettings",
@@ -36,6 +41,50 @@ const excludedTypes = new Set([
   "Locator",
   "CustomCodeSection",
 ]);
+
+/** Find the owners of fixed slots and the children that cannot move on their own. */
+export function getSavedSectionStructure(
+  data: Data,
+  config: Config
+): { fixedIds: Set<string>; descendantIds: Set<string> } {
+  const cached = savedSectionStructures.get(data);
+  if (cached?.config === config) {
+    return cached;
+  }
+
+  const rootIds: string[] = [];
+  const parentIdToChildIds = new Map<string, string[]>();
+  walkTree(data, config, (items, { parentId }): void => {
+    const childIds = parentIdToChildIds.get(parentId) ?? [];
+    for (const { props } of items) {
+      childIds.push(props.id);
+      // The drawer adds this name to a copy when it inserts it into the page.
+      if (
+        typeof props.savedSectionName === "string" &&
+        props.savedSectionName
+      ) {
+        rootIds.push(props.id);
+      }
+    }
+    parentIdToChildIds.set(parentId, childIds);
+  });
+
+  const descendantIds = new Set<string>();
+  const remaining = rootIds.flatMap((id) => parentIdToChildIds.get(id) ?? []);
+  for (const id of remaining) {
+    if (!descendantIds.has(id)) {
+      descendantIds.add(id);
+      remaining.push(...(parentIdToChildIds.get(id) ?? []));
+    }
+  }
+  const structure = {
+    config,
+    fixedIds: new Set([...rootIds, ...descendantIds]),
+    descendantIds,
+  };
+  savedSectionStructures.set(data, structure);
+  return structure;
+}
 
 function isRootHeader(item: ComponentData): boolean {
   return (

@@ -2,6 +2,7 @@ import type { Config } from "@puckeditor/core";
 import {
   createElement,
   Fragment,
+  useContext,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -9,12 +10,19 @@ import type { SavedSection } from "../../local-editor/savedSectionsStorage.tsx";
 import { generationCatalogs } from "../../utils/createPuckGenerationCatalog.ts";
 import { getGenerationCatalog } from "../layoutGeneration/shared/catalogRegistry.ts";
 import { isPlainObject } from "../utils/isPlainObject.ts";
-import { getSavedSectionDrawerType } from "./savedSectionEditorContext.ts";
+import { getSavedSectionStructure } from "./savedSectionData.ts";
+import {
+  getSavedSectionDrawerType,
+  SavedSectionEditorContext,
+} from "./savedSectionEditorContext.ts";
 
 type SlotConstraints = { allow?: string[]; disallow?: string[] };
 type SlotOptions = SlotConstraints & Record<string, unknown>;
 type Fields = NonNullable<Config["components"][string]["fields"]>;
-type SlotTransforms = Record<string, (value: unknown) => unknown>;
+type SlotTransforms = Record<
+  string,
+  (value: unknown, fixed: boolean) => unknown
+>;
 
 /** Apply the same admission rules to a drawer type as its component in the body slot. */
 function constrainSlot(
@@ -62,12 +70,13 @@ function constrainSlot(
 /** Wrap only the props declared as slots, including slots in objects and arrays. */
 function transformSlots<Props extends Record<string, unknown>>(
   props: Props,
-  transforms: SlotTransforms
+  transforms: SlotTransforms,
+  fixed = false
 ): Props {
   const transformed = { ...props } as Record<string, unknown>;
   for (const [name, transform] of Object.entries(transforms)) {
     if (Object.hasOwn(props, name)) {
-      transformed[name] = transform(props[name]);
+      transformed[name] = transform(props[name], fixed);
     }
   }
   return transformed as Props;
@@ -97,18 +106,20 @@ function configureSlots(
         ...field,
         ...constrainSlot(constraints, drawerTypeToComponentType, isBody),
       };
-      transforms[name] = (value): unknown => {
+      transforms[name] = (value, fixed): unknown => {
         if (typeof value !== "function") {
           return value;
         }
         return (options?: SlotOptions): ReactNode =>
           value({
             ...options,
-            ...constrainSlot(
-              { ...constraints, ...options },
-              drawerTypeToComponentType,
-              isBody
-            ),
+            ...(fixed
+              ? { allow: [], disallow: undefined }
+              : constrainSlot(
+                  { ...constraints, ...options },
+                  drawerTypeToComponentType,
+                  isBody
+                )),
           });
       };
     } else if (field.type === "object" || field.type === "array") {
@@ -129,9 +140,9 @@ function configureSlots(
           type: "object",
           objectFields: nested.fields,
         };
-        transforms[name] = (value): unknown =>
+        transforms[name] = (value, fixed): unknown =>
           isPlainObject(value)
-            ? transformSlots(value, nested.transforms)
+            ? transformSlots(value, nested.transforms, fixed)
             : value;
       } else {
         configured[name] = {
@@ -139,11 +150,11 @@ function configureSlots(
           type: "array",
           arrayFields: nested.fields,
         };
-        transforms[name] = (value): unknown =>
+        transforms[name] = (value, fixed): unknown =>
           Array.isArray(value)
             ? value.map((row: unknown): unknown =>
                 isPlainObject(row)
-                  ? transformSlots(row, nested.transforms)
+                  ? transformSlots(row, nested.transforms, fixed)
                   : row
               )
             : value;
@@ -153,7 +164,7 @@ function configureSlots(
   return configured ? { fields: configured, transforms } : undefined;
 }
 
-/** Register local drawer types for Puck while keeping the generation catalog on real types. */
+/** Register drawer entries and apply the edit permissions for placed saved sections. */
 export function withSavedSectionDrawers<T extends Config>(
   config: T,
   sections: SavedSection[]
@@ -175,35 +186,61 @@ export function withSavedSectionDrawers<T extends Config>(
       render: (): ReactElement => createElement(Fragment),
     };
   }
-  if (!drawerTypeToComponentType.size) {
-    return config;
-  }
-
   const components: Config["components"] = { ...drawerComponents };
+  const configured: Config = { ...config, components };
   for (const [type, component] of Object.entries(config.components)) {
     const slots = configureSlots(
       component.fields,
       drawerTypeToComponentType,
       type === "MainContent"
     );
-    components[type] = slots
-      ? {
-          ...component,
-          fields: slots.fields,
-          render: (props): ReactElement =>
-            createElement(
-              component.render,
-              props.puck.isEditing
-                ? transformSlots(props, slots.transforms)
-                : props
-            ),
+    components[type] = {
+      ...component,
+      resolvePermissions: async (item, params) => {
+        const { fixedIds, descendantIds } = getSavedSectionStructure(
+          params.appState.data,
+          configured
+        );
+        const permissions = component.resolvePermissions
+          ? await component.resolvePermissions(item, params)
+          : params.permissions;
+        if (!fixedIds.has(item.props.id)) {
+          return permissions;
         }
-      : component;
+        return {
+          ...params.permissions,
+          ...permissions,
+          insert: false,
+          ...(descendantIds.has(item.props.id) && {
+            drag: false,
+            duplicate: false,
+            delete: false,
+          }),
+        };
+      },
+      ...(slots && {
+        fields: slots.fields,
+        render: function SavedSectionSlotOwner(props): ReactElement {
+          const savedSections = useContext(SavedSectionEditorContext);
+          return createElement(
+            component.render,
+            props.puck.isEditing
+              ? transformSlots(
+                  props,
+                  slots.transforms,
+                  savedSections?.isStructureFixed(props.id)
+                )
+              : props
+          );
+        },
+      }),
+    };
   }
   const root = config.root;
-  const rootSlots = configureSlots(root?.fields, drawerTypeToComponentType);
+  const rootSlots =
+    drawerTypeToComponentType.size &&
+    configureSlots(root?.fields, drawerTypeToComponentType);
   const rootRender = root?.render;
-  const configured: Config = { ...config, components };
   if (rootSlots) {
     configured.root = {
       ...root,

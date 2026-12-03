@@ -1,4 +1,5 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
+import type { Config } from "@puckeditor/core";
 import React from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
@@ -175,4 +176,99 @@ it("when deletion fails then the error reaches the caller and the record stays i
   expect(window.localStorage.getItem(`${storagePrefix}${section.id}`)).toBe(
     JSON.stringify(section)
   );
+});
+
+it("when a brand layout opens then eligible sections are saved once across page groups", (): void => {
+  const config: Config = {
+    components: {
+      Box: {
+        fields: { content: { type: "slot" } },
+        render: (): React.ReactElement => <></>,
+      },
+      MainContent: {
+        fields: { content: { type: "slot" } },
+        render: (): React.ReactElement => <></>,
+      },
+    },
+  };
+  const layout = {
+    root: { props: { brandLayoutRunId: "run-1" } },
+    content: [
+      {
+        type: "Box",
+        props: { id: "header", as: "header", generatedSectionName: "Header" },
+      },
+      {
+        type: "Box",
+        props: { id: "hero", generatedSectionName: "Store details" },
+      },
+      { type: "Box", props: { id: "ordinary" } },
+      {
+        type: "MainContent",
+        props: {
+          id: "main",
+          generatedSectionName: "Main",
+          content: [
+            {
+              type: "Box",
+              props: {
+                id: "faq",
+                generatedSectionName: "FAQs",
+                content: [
+                  {
+                    type: "Box",
+                    props: { id: "nested", generatedSectionName: "Nested" },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    ],
+  };
+  const brand = ({
+    children,
+  }: {
+    children: React.ReactNode;
+  }): React.ReactElement => (
+    <SavedSectionsProvider
+      routePath="/local-editor"
+      config={config}
+      defaultLayout={layout}
+    >
+      {children}
+    </SavedSectionsProvider>
+  );
+  // A failed completion write leaves the same record Ids available for retry.
+  const setItem = window.localStorage.setItem.bind(window.localStorage);
+  const storage = vi
+    .spyOn(Storage.prototype, "setItem")
+    .mockImplementation((key, value): void => {
+      if (key.endsWith(":complete")) {
+        throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+      }
+      setItem(key, value);
+    });
+  vi.spyOn(console, "error").mockImplementation((): void => {});
+  const first = renderHook(useSavedSections, { wrapper: brand });
+  expect(first.result.current.sections.map(({ name }) => name)).toEqual([
+    "Store details",
+    "FAQs",
+  ]);
+  const records = first.result.current.sections;
+  first.unmount();
+  storage.mockRestore();
+
+  const retry = renderHook(useSavedSections, { wrapper: brand });
+  expect(retry.result.current.sections).toEqual(records);
+  act((): void => retry.result.current.deleteSection(records[0].id));
+  retry.unmount();
+
+  const otherGroup = renderHook(useSavedSections, { wrapper });
+  expect(otherGroup.result.current.sections).toEqual([records[1]]);
+  otherGroup.unmount();
+  expect(
+    renderHook(useSavedSections, { wrapper: brand }).result.current.sections
+  ).toEqual([records[1]]);
 });

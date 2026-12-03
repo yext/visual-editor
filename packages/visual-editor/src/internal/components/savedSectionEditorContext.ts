@@ -10,4 +10,7 @@ export const isSavedSectionDrawerType = (type: string): boolean =>
 
 export const SavedSectionEditorContext = createContext<{
   getSavedSectionType: (section: SavedSection) => string | undefined;
+  isStructureFixed: (componentId: string) => boolean;
+  advancedOptions: boolean;
+  setAdvancedOptions: (show: boolean) => void;
 } | null>(null);
