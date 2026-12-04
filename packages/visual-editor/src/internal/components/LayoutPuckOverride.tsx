@@ -1,4 +1,9 @@
-import { createUsePuck, resolveAllData, useGetPuck } from "@puckeditor/core";
+import {
+  createUsePuck,
+  resolveAllData,
+  useGetPuck,
+  type OnAction,
+} from "@puckeditor/core";
 import React from "react";
 import { InspectorSession } from "../../editor/inspectorSessionPlugin.tsx";
 import { useDocument } from "../../hooks/useDocument.tsx";
@@ -9,10 +14,14 @@ import {
   LayoutGenerationChatContext,
   LayoutGenerationChatUiContext,
 } from "../layoutGeneration/chat/contexts.tsx";
-import { IntentPageGenerationChatContext } from "../layoutGeneration/chat/useIntentPageGeneration.ts";
+import {
+  IntentPageGenerationChatContext,
+  IntentPageGenerationContext,
+} from "../layoutGeneration/chat/useIntentPageGeneration.ts";
 import { synchronizeManualCardSlots } from "../layoutGeneration/shared/synchronizeManualCardSlots.ts";
 import { ValidationReporters } from "../puck/components/ValidationReporters.tsx";
 import { clonePuckResolveData } from "../utils/clonePuckResolveData.ts";
+import { SavedSectionEditor } from "./SavedSectionEditor.tsx";
 
 const devLogger = new DevLogger();
 const usePuck = createUsePuck();
@@ -67,8 +76,10 @@ export const LayoutPreviewOverride = ({
 /** Wrap the Puck editor in a chat bridge that remains mounted on ordinary editor renders. */
 export const LayoutPuckOverride = ({
   children,
+  savedSectionActionRef,
 }: {
   children: React.ReactNode;
+  savedSectionActionRef?: React.MutableRefObject<OnAction | undefined>;
 }) => {
   const getPuck = useGetPuck();
   const puckData = usePuck((puck) => puck.appState.data);
@@ -76,6 +87,7 @@ export const LayoutPuckOverride = ({
 
   const isGenerationActive = React.useContext(LayoutGenerationChatUiContext)
     ?.chat.isStreaming;
+  const intent = React.useContext(IntentPageGenerationContext);
   const isGenerationActiveRef = React.useRef(isGenerationActive);
   isGenerationActiveRef.current = isGenerationActive;
 
@@ -137,7 +149,13 @@ export const LayoutPuckOverride = ({
     <InspectorSession>
       <ValidationReporters />
       <LayoutGenerationChatBridge streamDocument={streamDocument} />
-      {children}
+      <SavedSectionEditor
+        streamDocument={streamDocument}
+        blocked={!!isGenerationActive || !!intent?.blocked}
+        actionRef={savedSectionActionRef}
+      >
+        {children}
+      </SavedSectionEditor>
     </InspectorSession>
   );
 };

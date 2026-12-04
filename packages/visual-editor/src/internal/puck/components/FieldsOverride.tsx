@@ -1,16 +1,47 @@
 import React from "react";
 import { FaArrowLeft } from "react-icons/fa";
-import { createUsePuck, useGetPuck, type RadioField } from "@puckeditor/core";
+import {
+  createUsePuck,
+  useGetPuck,
+  type ComponentData,
+  type Overrides,
+  type RadioField,
+} from "@puckeditor/core";
+import { GeneratedSectionStylesContext } from "../../../editor/inspectorSessionPlugin.tsx";
 import { AdvancedSettings } from "../../../internal/components/AdvancedSettings.tsx";
+import { SavedSectionEditorContext } from "../../components/savedSectionEditorContext.ts";
 import { YextAutoField } from "../../../fields/YextAutoField.tsx";
 import { msg, pt } from "../../../utils/i18n/platform.ts";
+import { Switch } from "../ui/switch.tsx";
 
 const usePuck = createUsePuck();
 
 // Overrides the right sidebar when the Advanced Settings panel is active
-export const fieldsOverride = ({ children }: { children: React.ReactNode }) => {
+export const fieldsOverride: Overrides["fields"] = ({
+  children,
+  fields,
+}): React.ReactElement => {
   const getPuck = useGetPuck();
   const appState = usePuck((s) => s.appState);
+  const savedSections = React.useContext(SavedSectionEditorContext);
+  const inGeneratedSection = usePuck((state): boolean => {
+    if (!savedSections) {
+      return false;
+    }
+    for (
+      let item: ComponentData | null | undefined = state.selectedItem;
+      item;
+      item = state.getParentById(item.props.id)
+    ) {
+      if (
+        typeof item.props.generatedSectionName === "string" &&
+        item.props.generatedSectionName.trim()
+      ) {
+        return true;
+      }
+    }
+    return false;
+  });
 
   const isAdvancedSettingsSelected =
     appState?.ui?.itemSelector &&
@@ -104,5 +135,26 @@ export const fieldsOverride = ({ children }: { children: React.ReactNode }) => {
     }
   }
 
-  return <>{children}</>;
+  const restricted = inGeneratedSection && !savedSections?.advancedOptions;
+  let content = children;
+  if (restricted && React.isValidElement<{ fields: typeof fields }>(children)) {
+    // Older components use a single Styles group with Puck's default field layout.
+    const { styles: _styles, ctaStyles: _ctaStyles, ...contentFields } = fields;
+    content = React.cloneElement(children, { fields: contentFields });
+  }
+  return (
+    <GeneratedSectionStylesContext.Provider value={restricted}>
+      {inGeneratedSection && savedSections && (
+        <label className="ve-flex ve-items-center ve-gap-2 ve-px-4 ve-py-2 ve-text-sm">
+          <Switch
+            checked={savedSections.advancedOptions}
+            onCheckedChange={savedSections.setAdvancedOptions}
+            className="data-[state=checked]:ve-bg-[var(--puck-color-interactive)]"
+          />
+          {pt("advancedOptions", "Advanced Options")}
+        </label>
+      )}
+      {content}
+    </GeneratedSectionStylesContext.Provider>
+  );
 };

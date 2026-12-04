@@ -12,6 +12,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { blockSearchPlugin } from "./blockSearchPlugin.tsx";
 import { msg } from "../utils/i18n/platform.ts";
 import { TemplatePropsContext } from "../hooks/useDocument.tsx";
+import { SavedSectionEditorContext } from "../internal/components/savedSectionEditorContext.ts";
+import {
+  SavedSectionsContext,
+  type SavedSection,
+} from "../local-editor/savedSectionsStorage.tsx";
 import { EntityTooltipsProvider, useEntityTooltips } from "./EntityField.tsx";
 
 beforeEach(() =>
@@ -52,13 +57,16 @@ const config: Config = {
   },
 };
 const testDocument = { locale: "en", name: "Preview entity" };
-function mount(puckConfig = config) {
+function mount(
+  puckConfig = config,
+  wrap?: (editor: React.ReactElement) => React.ReactElement
+) {
   let getPuck!: ReturnType<typeof useGetPuck>;
   function Capture() {
     getPuck = useGetPuck();
     return <></>;
   }
-  const view = render(
+  const editor = (
     <TemplatePropsContext.Provider value={{ document: testDocument }}>
       <EntityTooltipsProvider>
         <Puck
@@ -71,6 +79,7 @@ function mount(puckConfig = config) {
       </EntityTooltipsProvider>
     </TemplatePropsContext.Provider>
   );
+  const view = render(wrap ? wrap(editor) : editor);
   // jsdom cannot parse Puck's layered runtime stylesheet, which normally
   // makes the mounted layout visible over the root's initial hidden style.
   (view.container.querySelector(".Puck") as HTMLElement).style.visibility =
@@ -78,7 +87,7 @@ function mount(puckConfig = config) {
   return {
     ...view,
     getPuck: () => getPuck(),
-    search: screen.getByRole("searchbox", { name: "Search blocks" }),
+    search: screen.getByRole("searchbox"),
   };
 }
 const visibleNames = () =>
@@ -313,4 +322,119 @@ it("waits for preview styles before revealing the tooltip", async () => {
   fireEvent.load(frame.contentDocument!.head.querySelector("link")!);
   const tooltip = await screen.findByRole("tooltip");
   expect(tooltip.textContent).not.toContain("Loading preview");
+});
+
+it("when the Local Editor has saved sections then only those sections appear in the drawer", (): void => {
+  const native = mount();
+  const nativeHandle = screen
+    .getByTestId("drawer-item:Heading")
+    .querySelector("svg")?.outerHTML;
+  expect(nativeHandle).toBeDefined();
+  native.unmount();
+
+  const sections: SavedSection[] = [
+    {
+      id: "available",
+      name: "Café menu",
+      component: { type: "Heading", props: { id: "heading" } },
+    },
+    {
+      id: "unavailable",
+      name: "Café address",
+      component: { type: "Address", props: { id: "address" } },
+    },
+  ];
+  const deleteSection = vi.fn();
+  const { search } = mount(
+    {
+      ...config,
+      components: {
+        ...config.components,
+        "SavedSection-available": {
+          label: "Café menu",
+          render: (): React.ReactElement => <h2>Saved menu</h2>,
+        },
+      },
+    },
+    (editor): React.ReactElement => (
+      <SavedSectionsContext.Provider
+        value={{ sections, saveSection: vi.fn(), deleteSection }}
+      >
+        <SavedSectionEditorContext.Provider
+          value={{
+            advancedOptions: false,
+            setAdvancedOptions: vi.fn(),
+            isStructureFixed: (): boolean => false,
+            getSavedSectionType: (section: SavedSection): string | undefined =>
+              section.id === "available" ? "SavedSection-available" : undefined,
+          }}
+        >
+          {editor}
+        </SavedSectionEditorContext.Provider>
+      </SavedSectionsContext.Provider>
+    )
+  );
+  expect(visibleNames()).toEqual([
+    "drawer-item:SavedSection-available",
+    "drawer-item:Address",
+  ]);
+  expect(search).toBe(
+    screen.getByRole("searchbox", { name: "Search saved sections" })
+  );
+  fireEvent.change(search, { target: { value: "Heading" } });
+  expect(visibleNames()).toEqual([]);
+  expect(screen.getByRole("status").textContent).toBe("No matches found.");
+
+  fireEvent.change(search, { target: { value: "cafe menu" } });
+  expect(screen.getByRole("heading", { name: "Saved sections" })).toBeTruthy();
+  expect(screen.queryByText("No matches found.")).toBeNull();
+  expect(visibleNames()).toEqual(["drawer-item:SavedSection-available"]);
+  const row = screen.getByTestId("drawer-item:SavedSection-available");
+  expect(row.textContent).toBe("Café menu");
+  expect(row.className).not.toContain("disabled");
+  expect(row.querySelector("svg")?.outerHTML).toBe(nativeHandle);
+  expect(screen.queryByRole("button", { name: /insert/i })).toBeNull();
+  expect(
+    row.contains(screen.getByRole("button", { name: "Delete Café menu" }))
+  ).toBe(false);
+
+  fireEvent.change(search, { target: { value: "cafe address" } });
+  expect(visibleNames()).toEqual(["drawer-item:Address"]);
+  expect(screen.getByTestId("drawer-item:Address").className).toContain(
+    "disabled"
+  );
+  expect(
+    screen.getByText("This section is unavailable in this layout.")
+  ).toBeTruthy();
+  const deleteAddress = screen.getByRole("button", {
+    name: "Delete Café address",
+  });
+  const confirm = vi
+    .spyOn(window, "confirm")
+    .mockReturnValueOnce(false)
+    .mockReturnValueOnce(true);
+  try {
+    fireEvent.click(deleteAddress);
+    expect(deleteSection).not.toHaveBeenCalled();
+    fireEvent.click(deleteAddress);
+    expect(confirm).toHaveBeenLastCalledWith(
+      'Delete "Café address" from Saved sections?'
+    );
+    expect(deleteSection).toHaveBeenCalledExactlyOnceWith("unavailable");
+    expect(document.activeElement).toBe(search);
+  } finally {
+    confirm.mockRestore();
+  }
+});
+
+it("when the Local Editor catalog is empty then the drawer shows an empty state", (): void => {
+  mount(config, (editor): React.ReactElement => (
+    <SavedSectionsContext.Provider
+      value={{ sections: [], saveSection: vi.fn(), deleteSection: vi.fn() }}
+    >
+      {editor}
+    </SavedSectionsContext.Provider>
+  ));
+  expect(visibleNames()).toEqual([]);
+  expect(screen.getByRole("status").textContent).toBe("No saved sections yet.");
 });

@@ -80,12 +80,31 @@ export const LayoutHeader = (props: LayoutHeaderProps) => {
   const index = usePuck((s) => s.history.index);
   const hasFuture = usePuck((s) => s.history.hasFuture);
   const hasPast = usePuck((s) => s.history.hasPast);
+  const selectedAtRoot = usePuck((state): boolean =>
+    Boolean(state.appState.ui.itemSelector?.zone?.startsWith("root:"))
+  );
+  const inspectorTitle = usePuck((state): string => {
+    const item = state.selectedItem;
+    if (!item) {
+      return pt("page", "Page");
+    }
+    const name = item.props.savedSectionName ?? item.props.generatedSectionName;
+    return (
+      (typeof name === "string" && name.trim()) ||
+      state.config.components[item.type]?.label ||
+      item.type
+    );
+  });
 
   useEffect(() => {
     onHistoryChange(histories, index);
   }, [index, histories, onHistoryChange]);
 
   useEffect(translatePuckSidebars, [i18n.language]);
+  useEffect(
+    () => syncInspectorTitle(inspectorTitle, selectedAtRoot),
+    [i18n.language, inspectorTitle, selectedAtRoot]
+  );
 
   const buttonText = (() => {
     if (templateMetadata.assignment === "ALL") {
@@ -403,21 +422,13 @@ export const LocalDevOverrideButtons = ({
 const translatePuckSidebars = () => {
   // Translate the static left sidebar titles
   const leftSideBarTitles = document.querySelectorAll<HTMLElement>(
-    "[class*='PuckLayout-leftSideBar'] h2[class*='_Heading']"
+    "[class*='_Sidebar--left_'] h2[class*='_Heading']"
   );
   if (leftSideBarTitles[0]) {
     leftSideBarTitles[0].innerText = pt("components.components", "Components");
   }
   if (leftSideBarTitles[1]) {
     leftSideBarTitles[1].innerText = pt("outline", "Outline");
-  }
-
-  // Translate the right sidebar title on load
-  const fieldListSingleTitle = document.querySelector<HTMLElement>(
-    "[class*='PuckLayout-rightSideBar'] div[class*='_SidebarSection-heading']:first-child > h2"
-  );
-  if (fieldListSingleTitle) {
-    fieldListSingleTitle.innerText = pt("page", "Page");
   }
 
   // Translate the component category labels
@@ -437,41 +448,49 @@ const translatePuckSidebars = () => {
       }
     });
   }
+};
 
-  // Dynamically translate the right sidebar title as it updates
-  const rightSidebar = document.querySelector(
-    "[class*='PuckLayout-rightSideBar']"
-  );
+// Puck's sidebar title uses the component type's label. Update the existing title for named instances.
+const syncInspectorTitle = (
+  title: string,
+  selectedAtRoot: boolean
+): (() => void) | undefined => {
+  const rightSidebar = document.querySelector("[class*='_Sidebar--right_']");
   if (!rightSidebar) {
     return;
   }
 
-  const observer = new MutationObserver(() => {
-    const fieldListSingleTitle = document.querySelector<HTMLElement>(
-      "[class*='PuckLayout-rightSideBar'] div[class*='_SidebarSection-heading']:first-child > h2"
-    );
+  const sync = (): void => {
+    const headingText = rightSidebar.querySelector(
+      "[class*='_SidebarSection-heading'] > h2"
+    )?.firstChild;
     if (
-      fieldListSingleTitle &&
-      fieldListSingleTitle.innerText !== pt("page", "Page")
+      headingText?.nodeType === Node.TEXT_NODE &&
+      headingText.nodeValue !== title
     ) {
-      fieldListSingleTitle.innerText = pt("page", "Page");
+      headingText.nodeValue = title;
     }
-
-    const fieldListBreadcrumbTitle = document.querySelector<HTMLElement>(
-      "[class*='PuckLayout-rightSideBar'] div[class*='_SidebarSection-breadcrumb'] button"
-    );
-    if (
-      fieldListBreadcrumbTitle &&
-      fieldListBreadcrumbTitle.innerText !== pt("page", "Page")
-    ) {
-      fieldListBreadcrumbTitle.innerText = pt("page", "Page");
+    if (selectedAtRoot) {
+      const breadcrumb = rightSidebar.querySelector(
+        "div[class*='_SidebarSection-breadcrumb'] button"
+      )?.firstChild;
+      const page = pt("page", "Page");
+      if (
+        breadcrumb?.nodeType === Node.TEXT_NODE &&
+        breadcrumb.nodeValue !== page
+      ) {
+        breadcrumb.nodeValue = page;
+      }
     }
-  });
+  };
 
+  sync();
+  const observer = new MutationObserver(sync);
   observer.observe(rightSidebar, {
+    characterData: true,
     childList: true,
     subtree: true,
   });
 
-  return () => observer.disconnect();
+  return (): void => observer.disconnect();
 };

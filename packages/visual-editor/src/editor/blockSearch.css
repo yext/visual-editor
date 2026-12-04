@@ -42,7 +42,8 @@
 .ve-block-search-input input::-webkit-search-cancel-button {
   -webkit-appearance: none;
 }
-.ve-block-search-input button {
+.ve-block-search-input button,
+.ve-saved-section-delete {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -59,7 +60,8 @@
   background: var(--puck-color-grey-11, #eee);
 }
 .ve-block-search-input button:focus-visible,
-.ve-block-category-toggle:focus-visible {
+.ve-block-category-toggle:focus-visible,
+.ve-saved-section-delete:focus-visible {
   outline: 2px solid var(--puck-color-azure-04, #005de8);
   outline-offset: 2px;
 }
@@ -99,6 +101,29 @@
   padding: 16px 8px;
   color: var(--puck-color-grey-05);
   line-height: 1.5;
+}
+
+.ve-saved-section-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+}
+.ve-saved-section-delete {
+  color: var(--puck-color-grey-05, #555);
+}
+.ve-saved-section-delete:hover:not(:disabled) {
+  background: var(--puck-color-grey-11, #eee);
+  color: var(--puck-color-rose-05, #be123c);
+}
+.ve-saved-section-delete:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.ve-saved-section-unavailable {
+  display: block;
+  margin-top: 4px;
+  color: var(--puck-color-grey-05);
 }
 
 .ve-block-hover {
