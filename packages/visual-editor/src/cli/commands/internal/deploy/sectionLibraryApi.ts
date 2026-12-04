@@ -3,7 +3,7 @@ import {
   type YextApiResponse,
   type YextApiError,
 } from "./api.ts";
-import type { DeployConfig } from "./config.ts";
+import type { ApiConfig, DeployConfig } from "./config.ts";
 
 export interface SectionLibrary {
   id: string;
@@ -18,6 +18,9 @@ export interface SectionLibraryRevision {
   sourceGitOrigin?: string;
   createTime?: string;
 }
+
+export const sectionLibraryRevisionNamePattern =
+  /^accounts\/(\d+)\/sectionLibraries\/[a-z][a-z0-9_-]*\/revisions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 type SectionLibraryRevisionStatus =
   | "STATUS_UNSPECIFIED"
@@ -215,6 +218,30 @@ export async function getSectionLibraryRevision(
     );
   }
   return result.response as SectionLibraryRevision;
+}
+
+export async function getSectionLibraryRevisionBuildLogs(
+  config: ApiConfig,
+  revisionName: string
+): Promise<string> {
+  // Revision names contain an internal account ID. The public API treats an
+  // explicit account ID as external, so use "me" to resolve the API key's account.
+  const result = await yextApiRequest(
+    "",
+    "GET",
+    `${revisionName.replace(/^accounts\/\d+\//, "accounts/me/")}/buildLogs`,
+    config
+  );
+
+  if (!result.ok) {
+    throw new Error(
+      result.errors[0]?.message ||
+        "Failed to fetch Section Library Revision build logs."
+    );
+  }
+
+  const response = result.response as { buildLogs?: string };
+  return response.buildLogs ?? "";
 }
 
 function sectionLibraryApiError(

@@ -16,14 +16,16 @@ function response(response: object, status = 200): Response {
   });
 }
 
-async function invokeDeploy(): Promise<{ exitCode: number; output: string }> {
+async function invoke(
+  args: string[]
+): Promise<{ exitCode: number; output: string }> {
   let output = "";
   const write = (value: string) => {
     output += value;
     return true;
   };
   const exitCode = await runCli(
-    ["deploy"],
+    args,
     {
       stdout: { isTTY: false, write },
       stderr: { isTTY: false, write },
@@ -55,9 +57,13 @@ afterEach(() => {
 });
 
 describe("yextve deploy without terminal input", () => {
-  it.each(["environment", ".yextrc"])(
-    "creates a revision and waits for a successful build using %s configuration",
-    async (source) => {
+  it.each([
+    { source: "environment", status: "STATUS_BUILD_SUCCEEDED" },
+    { source: ".yextrc", status: "STATUS_BUILD_SUCCEEDED" },
+    { source: "environment", status: "STATUS_BUILD_FAILURE" },
+  ])(
+    "creates a revision and handles $status using $source configuration",
+    async ({ source, status }) => {
       execFileSync("git", ["init", "--quiet", rootDir]);
       execFileSync("git", [
         "-C",
@@ -71,7 +77,7 @@ describe("yextve deploy without terminal input", () => {
       fs.writeFileSync(
         path.join(rootDir, "src", "library", "library.json"),
         JSON.stringify({
-          id: "library/123",
+          id: "library-123",
           displayName: "Library",
           description: "Test",
         })
@@ -105,7 +111,7 @@ describe("yextve deploy without terminal input", () => {
         ? fs.readFileSync(yextrcPath, "utf8")
         : undefined;
       const revisionName =
-        "accounts/123/sectionLibraries/library-123/revisions/one";
+        "accounts/123/sectionLibraries/library-123/revisions/019c9cb5-0bc5-76cd-848c-25657b850a8f";
       const fetchMock = vi
         .fn()
         .mockResolvedValueOnce(
@@ -118,17 +124,28 @@ describe("yextve deploy without terminal input", () => {
             201
           )
         )
-        .mockResolvedValueOnce(
-          response({ name: revisionName, status: "STATUS_BUILD_SUCCEEDED" })
-        );
+        .mockResolvedValueOnce(response({ name: revisionName, status }));
       vi.stubGlobal("fetch", fetchMock);
 
-      const result = await invokeDeploy();
+      const result = await invoke(["deploy"]);
+      expect(fetchMock).toHaveBeenCalledTimes(4);
 
-      expect(result.exitCode).toBe(0);
+      if (status === "STATUS_BUILD_FAILURE") {
+        const command = `npx yextve logs ${revisionName} --universe sandbox`;
+        expect(result.exitCode).toBe(1);
+        expect(result.output.split("\n").map((line) => line.trim())).toContain(
+          command
+        );
+
+        const buildLogs = "Failed to resolve import.";
+        fetchMock.mockResolvedValueOnce(response({ buildLogs }));
+        const logResult = await invoke(command.split(" ").slice(2));
+        expect(logResult).toEqual({ exitCode: 0, output: buildLogs });
+      } else {
+        expect(result.exitCode).toBe(0);
+      }
       expect(result.output).not.toContain("secret-key");
       expect(prompts).not.toHaveBeenCalled();
-      expect(fetchMock).toHaveBeenCalledTimes(4);
       expect(fs.existsSync(yextrcPath)).toBe(source === ".yextrc");
       if (savedConfig !== undefined) {
         expect(fs.readFileSync(yextrcPath, "utf8")).toBe(savedConfig);
@@ -141,7 +158,7 @@ describe("yextve deploy without terminal input", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await invokeDeploy();
+    const result = await invoke(["deploy"]);
 
     expect(result.exitCode).toBe(1);
     expect(result.output).toContain("Universe is required");

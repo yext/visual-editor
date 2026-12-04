@@ -51,6 +51,7 @@ describe("yextve", () => {
     expect(help.stdout).toContain("convert-template");
     expect(help.stdout).toContain("deploy");
     expect(help.stdout).toContain("i18n");
+    expect(help.stdout).toContain("logs");
     expect(help.stdout).toContain("validate");
     expect(help.stdout).toContain("--version");
     expect(help.stdout).not.toContain("--verbose");

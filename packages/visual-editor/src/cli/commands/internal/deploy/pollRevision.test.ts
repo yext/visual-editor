@@ -4,7 +4,8 @@ import { getSectionLibraryRevision } from "./sectionLibraryApi.ts";
 import type { DeployConfig } from "./config.ts";
 import ora from "ora";
 
-vi.mock("./sectionLibraryApi.ts", () => ({
+vi.mock(import("./sectionLibraryApi.ts"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getSectionLibraryRevision: vi.fn(),
 }));
 
@@ -92,23 +93,34 @@ describe("pollRevision", () => {
     );
   });
 
-  it("rejects when the build reaches an unsuccessful terminal status", async () => {
-    vi.useFakeTimers();
-    vi.mocked(getSectionLibraryRevision).mockResolvedValueOnce({
-      name: revisionName,
-      status: "STATUS_BUILD_FAILURE",
-    });
+  it.each([
+    { name: revisionName, showHint: true },
+    {
+      name: `accounts/123/sectionLibraries/MyLibrary/revisions/${revisionId}`,
+      showHint: false,
+    },
+    { name: `${revisionName}\n`, showHint: false },
+  ])(
+    "reports a failed build for revision name $name",
+    async ({ name, showHint }) => {
+      vi.useFakeTimers();
+      vi.mocked(getSectionLibraryRevision).mockResolvedValueOnce({
+        name,
+        status: "STATUS_BUILD_FAILURE",
+      });
 
-    const polling = pollRevision(config, revisionName, false, true);
-    const rejection = expect(polling).rejects.toThrow(
-      "Section Library Revision failed with status STATUS_BUILD_FAILURE."
-    );
-    await rejection;
-    expect(vi.getTimerCount()).toBe(0);
+      const failure =
+        "Section Library Revision failed with status STATUS_BUILD_FAILURE.";
+      const expectedMessage = showHint
+        ? `${failure}\nTo fetch build logs, run\n  npx yextve logs ${name} --universe sandbox`
+        : failure;
+      await expect(pollRevision(config, name, false, true)).rejects.toThrow(
+        new Error(expectedMessage)
+      );
+      expect(vi.getTimerCount()).toBe(0);
 
-    const spinner = vi.mocked(ora).mock.results[0]?.value;
-    expect(spinner.fail).toHaveBeenCalledWith(
-      "Section Library Revision failed with status STATUS_BUILD_FAILURE."
-    );
-  });
+      const spinner = vi.mocked(ora).mock.results[0]?.value;
+      expect(spinner.fail).toHaveBeenCalledWith(failure);
+    }
+  );
 });

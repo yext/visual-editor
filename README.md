@@ -67,6 +67,18 @@ Use `--verbose` (or `-v`) to print API request details and response data:
 npx yextve deploy --verbose
 ```
 
+### Fetch build logs
+
+Pass the revision name printed by a failed deploy or returned by the Section Library API.
+
+```sh
+npx yextve logs accounts/123/sectionLibraries/my-section-library/revisions/019c9cb5-0bc5-76cd-848c-25657b850a8f --universe sandbox
+```
+
+Use an API key with Section Library read access from `YEXT_API_KEY` or `.yextrc`.
+The environment comes from `--universe`, `YEXT_UNIVERSE`, or `.yextrc`, in that order.
+The command prints completed build logs to stdout, so you can redirect them to a file.
+
 ### Convert legacy templates
 
 Use this engineering tool when you convert one or more legacy templates in a
