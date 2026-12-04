@@ -17,6 +17,7 @@ import {
   ReviewSchema,
   AggregateRatingSchema,
 } from "@yext/pages-components";
+import { richTextHtmlToPlainText } from "../plainText.ts";
 import { normalizeSlug } from "../slugifier.ts";
 import { getLocalBusinessSubtype } from "./helpers.ts";
 import { getDirectoryChildUrl } from "./resolveSchema.ts";
@@ -55,6 +56,9 @@ handlebars.registerHelper("json", (...args: unknown[]) => {
   const [value] = args.slice(0, -1);
   return serializeSchemaJson(value) ?? "null";
 });
+handlebars.registerHelper("stripHtml", (html: unknown) =>
+  typeof html === "string" ? richTextHtmlToPlainText(html) : ""
+);
 handlebars.registerHelper("SchemaWrapper", (...args: unknown[]) => {
   const [value] = args.slice(0, -1);
   return `<script type="application/ld+json">

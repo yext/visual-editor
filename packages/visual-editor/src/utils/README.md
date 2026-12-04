@@ -156,6 +156,7 @@ blocks in the template.
 | `lookup`            | Looks up a property or array element dynamically                                                                              | `{{lookup address "city"}}`                            |
 | `log`               | Logs values for debugging                                                                                                     | `{{log name}}`                                         |
 | `json`              | Serializes a value as JSON, including quotes around strings                                                                   | `{{json name}}`                                        |
+| `stripHtml`         | Converts Rich Text HTML to plain text and returns an empty string for missing or non-string input                             | `{{json (stripHtml this.answer.html)}}`                |
 | `businessType`      | Returns the current document's primary-category business subtype, defaulting to `LocalBusiness`; accepts an explicit document | `{{businessType}}` or `{{businessType @root}}`         |
 | `directoryChildUrl` | Resolves a directory child's URL using the same page-set templates, locale handling, and site domain as Recommended           | `{{json (directoryChildUrl this @root)}}`              |
 | `slugify`           | Joins its arguments and normalizes the result as a slug                                                                       | `{{slugify address.city "/" name}}`                    |
