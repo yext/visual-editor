@@ -7,13 +7,6 @@ import type { ValidationIssue } from "../../types.ts";
 const safeIdPattern = /^[a-z][a-z0-9-]{0,61}[a-z0-9](?![\s\S])/;
 const descriptionMaxLength = 1024;
 
-export function validateLibraryId(id: string): string | undefined {
-  const unprefixedId = id.startsWith("yext_") ? id.slice(5) : id;
-  if (id.length > 63 || !safeIdPattern.test(unprefixedId)) {
-    return "id must be 2–63 characters, contain only lowercase letters, numbers, and hyphens, start with a lowercase letter, and end with a letter or number.";
-  }
-}
-
 /** validateLibraryMetadata validates that the library.json has the required fields. */
 export const validateLibraryMetadata = (
   rootDir: string
@@ -85,11 +78,15 @@ export const validateLibraryMetadata = (
     libraryMetadataValues.set("description", description);
   }
 
+  // Validate id
   const id = libraryMetadataValues.get("id");
   if (id) {
-    const idError = validateLibraryId(id);
-    if (idError) {
-      addIssue("field/id/safe", idError);
+    const unprefixedId = id.startsWith("yext_") ? id.slice(5) : id;
+    if (id.length > 63 || !safeIdPattern.test(unprefixedId)) {
+      addIssue(
+        "field/id/safe",
+        "id must be 2–63 characters, contain only lowercase letters, numbers, and hyphens, start with a lowercase letter, and end with a letter or number."
+      );
     }
   }
 

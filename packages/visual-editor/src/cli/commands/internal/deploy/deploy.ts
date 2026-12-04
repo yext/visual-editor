@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import prompts from "prompts";
-import { validateLibraryId } from "../../../../internal/sectionLibraryValidation/stages/api/libraryMetadata.ts";
 import { defaultPromptOpts } from "./prompt.ts";
 import {
   createSectionLibrary,
@@ -164,12 +163,10 @@ function readLibrary(rootDir: string): SectionLibrary {
       `${filePath} must contain string "id", "displayName", and "description" fields.`
     );
   }
-  const metadata = library as SectionLibrary;
-  const idError = validateLibraryId(metadata.id);
-  if (idError) {
-    throw new Error(`${filePath} ${idError}`);
-  }
-  return metadata;
+  return {
+    ...(library as SectionLibrary),
+    id: (library as SectionLibrary).id.trim(),
+  };
 }
 
 function git(rootDir: string, ...args: string[]): string {

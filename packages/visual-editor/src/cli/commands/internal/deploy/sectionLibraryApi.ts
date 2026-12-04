@@ -224,6 +224,8 @@ export async function getSectionLibraryRevisionBuildLogs(
   config: ApiConfig,
   revisionName: string
 ): Promise<string> {
+  // Revision names contain an internal account ID. The public API treats an
+  // explicit account ID as external, so use "me" to resolve the API key's account.
   const result = await yextApiRequest(
     "",
     "GET",

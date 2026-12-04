@@ -16,17 +16,17 @@ import { readYextrc, updateYextrc, type Yextrc } from "./yextrc.ts";
 //  - When any value is missing, the user is prompted for it and then asked
 //    whether to save the entered values to `.yextrc`.
 
-export interface ApiConfig {
+export type ApiConfig = {
   apiHost: string;
   apiKey: string;
-}
+};
 
-export interface DeployConfig extends ApiConfig {
+export type DeployConfig = ApiConfig & {
   accountId: string;
   universe: string;
   origin: string;
   partition: Partition;
-}
+};
 
 /** Data-center partition, derived from the account ID. */
 export type Partition = "US" | "EU";
