@@ -54,7 +54,9 @@ export async function pollRevision(
   } else {
     const message = `Section Library Revision failed with status ${lastStatus}.`;
     spinner.fail(message);
-    throw new Error(message);
+    throw new Error(
+      `${message}\nTo fetch build logs, run\n  npx yextve logs ${revisionName} --universe ${config.universe}`
+    );
   }
 }
 

@@ -3,7 +3,7 @@ import {
   type YextApiResponse,
   type YextApiError,
 } from "./api.ts";
-import type { DeployConfig } from "./config.ts";
+import type { ApiConfig, DeployConfig } from "./config.ts";
 
 export interface SectionLibrary {
   id: string;
@@ -215,6 +215,28 @@ export async function getSectionLibraryRevision(
     );
   }
   return result.response as SectionLibraryRevision;
+}
+
+export async function getSectionLibraryRevisionBuildLogs(
+  config: ApiConfig,
+  revisionName: string
+): Promise<string> {
+  const result = await yextApiRequest(
+    "",
+    "GET",
+    `${revisionName.replace(/^accounts\/\d+\//, "accounts/me/")}/buildLogs`,
+    config
+  );
+
+  if (!result.ok) {
+    throw new Error(
+      result.errors[0]?.message ||
+        "Failed to fetch Section Library Revision build logs."
+    );
+  }
+
+  const response = result.response as { buildLogs?: string };
+  return response.buildLogs ?? "";
 }
 
 function sectionLibraryApiError(

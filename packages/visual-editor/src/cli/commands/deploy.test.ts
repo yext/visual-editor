@@ -55,9 +55,13 @@ afterEach(() => {
 });
 
 describe("yextve deploy without terminal input", () => {
-  it.each(["environment", ".yextrc"])(
-    "creates a revision and waits for a successful build using %s configuration",
-    async (source) => {
+  it.each([
+    { source: "environment", status: "STATUS_BUILD_SUCCEEDED" },
+    { source: ".yextrc", status: "STATUS_BUILD_SUCCEEDED" },
+    { source: "environment", status: "STATUS_BUILD_FAILURE" },
+  ])(
+    "creates a revision and handles $status using $source configuration",
+    async ({ source, status }) => {
       execFileSync("git", ["init", "--quiet", rootDir]);
       execFileSync("git", [
         "-C",
@@ -105,7 +109,7 @@ describe("yextve deploy without terminal input", () => {
         ? fs.readFileSync(yextrcPath, "utf8")
         : undefined;
       const revisionName =
-        "accounts/123/sectionLibraries/library-123/revisions/one";
+        "accounts/123/sectionLibraries/library-123/revisions/019c9cb5-0bc5-76cd-848c-25657b850a8f";
       const fetchMock = vi
         .fn()
         .mockResolvedValueOnce(
@@ -118,14 +122,19 @@ describe("yextve deploy without terminal input", () => {
             201
           )
         )
-        .mockResolvedValueOnce(
-          response({ name: revisionName, status: "STATUS_BUILD_SUCCEEDED" })
-        );
+        .mockResolvedValueOnce(response({ name: revisionName, status }));
       vi.stubGlobal("fetch", fetchMock);
 
       const result = await invokeDeploy();
 
-      expect(result.exitCode).toBe(0);
+      if (status === "STATUS_BUILD_FAILURE") {
+        expect(result.exitCode).toBe(1);
+        expect(result.output).toContain(
+          `npx yextve logs ${revisionName} --universe sandbox`
+        );
+      } else {
+        expect(result.exitCode).toBe(0);
+      }
       expect(result.output).not.toContain("secret-key");
       expect(prompts).not.toHaveBeenCalled();
       expect(fetchMock).toHaveBeenCalledTimes(4);

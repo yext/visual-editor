@@ -16,13 +16,16 @@ import { readYextrc, updateYextrc, type Yextrc } from "./yextrc.ts";
 //  - When any value is missing, the user is prompted for it and then asked
 //    whether to save the entered values to `.yextrc`.
 
-export interface DeployConfig {
+export interface ApiConfig {
+  apiHost: string;
+  apiKey: string;
+}
+
+export interface DeployConfig extends ApiConfig {
   accountId: string;
   universe: string;
-  apiKey: string;
   origin: string;
   partition: Partition;
-  apiHost: string;
 }
 
 /** Data-center partition, derived from the account ID. */
@@ -65,6 +68,31 @@ const UNIVERSE_ALIASES: Record<string, string> = {
   prod: "production",
   sbx: "sandbox",
 };
+
+export function resolveBuildLogsConfig(
+  rootDir: string,
+  accountId: string,
+  universeOverride?: string
+): ApiConfig {
+  const yextrc = readYextrc(rootDir);
+  const universe =
+    universeOverride ?? process.env.YEXT_UNIVERSE ?? yextrc.universe;
+  if (!universe?.trim()) {
+    throw new Error(
+      "Set the Yext environment with --universe, YEXT_UNIVERSE, or .yextrc."
+    );
+  }
+
+  const { envConfig } = resolveEnvConfig(
+    accountId,
+    normalizeUniverse(universe)
+  );
+  const apiKey = process.env.YEXT_API_KEY ?? yextrc.apiKey;
+  if (!apiKey?.trim()) {
+    throw new Error("Set a Yext API key with YEXT_API_KEY or .yextrc.");
+  }
+  return { apiHost: envConfig.apiHost, apiKey };
+}
 
 /**
  * Resolve and validate the deploy config from environment variables,

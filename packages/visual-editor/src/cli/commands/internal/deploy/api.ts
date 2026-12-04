@@ -1,5 +1,5 @@
 import { logApiCall } from "./logging.ts";
-import type { DeployConfig } from "./config.ts";
+import type { ApiConfig } from "./config.ts";
 
 export interface YextApiError {
   code: number;
@@ -28,7 +28,7 @@ export async function yextApiRequest(
   logAction: string,
   method: string,
   path: string,
-  config: DeployConfig,
+  config: ApiConfig,
   verbose: boolean = false,
   data?: object,
   expectedStatusMessages: Partial<Record<number, string>> = {}
