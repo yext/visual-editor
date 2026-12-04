@@ -19,6 +19,9 @@ export interface SectionLibraryRevision {
   createTime?: string;
 }
 
+export const sectionLibraryRevisionNamePattern =
+  /^accounts\/(\d+)\/sectionLibraries\/[a-z][a-z0-9_-]*\/revisions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 type SectionLibraryRevisionStatus =
   | "STATUS_UNSPECIFIED"
   | "STATUS_BUILD_PROCESSING"

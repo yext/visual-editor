@@ -1,6 +1,9 @@
 import { defineYextVECommand } from "../command.ts";
 import { resolveBuildLogsConfig } from "./internal/deploy/config.ts";
-import { getSectionLibraryRevisionBuildLogs } from "./internal/deploy/sectionLibraryApi.ts";
+import {
+  getSectionLibraryRevisionBuildLogs,
+  sectionLibraryRevisionNamePattern,
+} from "./internal/deploy/sectionLibraryApi.ts";
 
 const usage = `Usage:
   yextve logs <revision-name> [-u <universe>]
@@ -14,9 +17,6 @@ Options:
 Use YEXT_API_KEY or .yextrc to set an API key with Section Library read access.
 `;
 
-const revisionNamePattern =
-  /^accounts\/(\d+)\/sectionLibraries\/[a-z][a-z0-9_-]*\/revisions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
 export const logsCmd = defineYextVECommand({
   usage,
   parseArgsConfig: {
@@ -29,7 +29,9 @@ export const logsCmd = defineYextVECommand({
   },
   run: async (values, positionals, io, rootDir) => {
     const [revisionName] = positionals;
-    const accountId = revisionName?.match(revisionNamePattern)?.[1];
+    const accountId = revisionName?.match(
+      sectionLibraryRevisionNamePattern
+    )?.[1];
     if (positionals.length !== 1 || !accountId) {
       io.stderr.write(
         `Provide one full Section Library revision name.\n\n${usage}`

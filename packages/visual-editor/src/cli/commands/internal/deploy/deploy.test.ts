@@ -69,7 +69,7 @@ beforeEach(() => {
   fs.writeFileSync(
     path.join(rootDir, "src", "library", "library.json"),
     JSON.stringify({
-      id: "library/123",
+      id: "library-123",
       displayName: "Library",
       description: "Test",
     })
@@ -125,9 +125,9 @@ describe("deploy", () => {
     });
 
     expect(fetchMock.mock.calls.map(([url]) => (url as URL).pathname)).toEqual([
-      "/v2/accounts/me/sectionLibraries/library%2F123",
-      "/v2/accounts/me/sectionLibraries/library%2F123/revisions",
-      "/v2/accounts/me/sectionLibraries/library%2F123/revisions",
+      "/v2/accounts/me/sectionLibraries/library-123",
+      "/v2/accounts/me/sectionLibraries/library-123/revisions",
+      "/v2/accounts/me/sectionLibraries/library-123/revisions",
     ]);
     expect(prompts).not.toHaveBeenCalled();
   });
@@ -136,7 +136,7 @@ describe("deploy", () => {
     fs.writeFileSync(
       path.join(rootDir, "src", "library", "library.json"),
       JSON.stringify({
-        id: "yext_library/123",
+        id: "yext_library-123",
         displayName: "Library",
         description: "Test",
       })
@@ -176,9 +176,9 @@ describe("deploy", () => {
     });
 
     expect(fetchMock.mock.calls.map(([url]) => (url as URL).pathname)).toEqual([
-      "/v2/accounts/me/sectionLibraries/yext_library%2F123",
-      "/v2/accounts/me/sectionLibraries/yext_library%2F123/revisions",
-      "/v2/accounts/me/sectionLibraries/yext_library%2F123/revisions",
+      "/v2/accounts/me/sectionLibraries/yext_library-123",
+      "/v2/accounts/me/sectionLibraries/yext_library-123/revisions",
+      "/v2/accounts/me/sectionLibraries/yext_library-123/revisions",
     ]);
   });
 
@@ -194,7 +194,7 @@ describe("deploy", () => {
       deploy({ ...config, accountId: "3343916" }, false, {
         isInteractive: false,
       })
-    ).rejects.toThrow(/Section library "library\/123" does not exist/);
+    ).rejects.toThrow(/Section library "library-123" does not exist/);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(prompts).not.toHaveBeenCalled();
@@ -225,14 +225,14 @@ describe("deploy", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       new URL(
-        "https://sbx-api.yextapis.com/v2/accounts/me/sectionLibraries/library%2F123?v=20260819&api_key=api-key"
+        "https://sbx-api.yextapis.com/v2/accounts/me/sectionLibraries/library-123?v=20260819&api_key=api-key"
       ),
       expect.any(Request)
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       3,
       new URL(
-        "https://sbx-api.yextapis.com/v2/accounts/me/sectionLibraries/library%2F123/revisions?v=20260819&api_key=api-key"
+        "https://sbx-api.yextapis.com/v2/accounts/me/sectionLibraries/library-123/revisions?v=20260819&api_key=api-key"
       ),
       expect.any(Request)
     );
@@ -255,6 +255,24 @@ describe("deploy", () => {
 
     await expect(deploy(config)).rejects.toThrow(/string "id"/);
   });
+
+  it.each(["MyLibrary", "1library", "library/123", "yext_1library"])(
+    "rejects invalid library ID %s before making an API request",
+    async (id) => {
+      fs.writeFileSync(
+        path.join(rootDir, "src", "library", "library.json"),
+        JSON.stringify({ id, displayName: "Library", description: "Test" })
+      );
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+
+      await expect(deploy(config)).rejects.toThrow(
+        /library\.json id must be 2–63 characters/
+      );
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(prompts).not.toHaveBeenCalled();
+    }
+  );
 
   it("names an invalid Git remote before making an API request", async () => {
     const fetchMock = vi.fn();
@@ -565,7 +583,7 @@ describe("deploy", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
       new URL(
-        "https://sbx-api.yextapis.com/v2/accounts/me/sectionLibraries?sectionLibraryId=library%2F123&v=20260819&api_key=api-key"
+        "https://sbx-api.yextapis.com/v2/accounts/me/sectionLibraries?sectionLibraryId=library-123&v=20260819&api_key=api-key"
       ),
       expect.any(Request)
     );
@@ -590,7 +608,7 @@ describe("deploy", () => {
 
     await expect(
       deploy(config, false, { isInteractive: false })
-    ).rejects.toThrow(/Section library "library\/123" does not exist/);
+    ).rejects.toThrow(/Section library "library-123" does not exist/);
 
     const spinner = vi.mocked(ora).mock.results[0].value;
     expect(spinner.info).toHaveBeenCalledWith("Section library not found");
@@ -789,7 +807,7 @@ describe("deploy", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(
       3,
       new URL(
-        "https://sbx-api.yextapis.com/v2/accounts/me/sectionLibraries/library%2F123/revisions?pageSize=100&pageToken=next+page&v=20260819&api_key=api-key"
+        "https://sbx-api.yextapis.com/v2/accounts/me/sectionLibraries/library-123/revisions?pageSize=100&pageToken=next+page&v=20260819&api_key=api-key"
       ),
       expect.any(Request)
     );
@@ -950,10 +968,10 @@ describe("deploy", () => {
       JSON.stringify({ displayName: "Library", description: "Test" })
     );
     expect(console.log).toHaveBeenCalledWith(
-      'Updated metadata for Section Library "library/123".'
+      'Updated metadata for Section Library "library-123".'
     );
     expect(console.log).toHaveBeenCalledWith(
-      `Uploaded commit ${sourceCommitHash} to a revision for Section Library "library/123".`
+      `Uploaded commit ${sourceCommitHash} to a revision for Section Library "library-123".`
     );
   });
 });
