@@ -26,6 +26,8 @@ type SavedSectionDestination = {
   parentId?: string;
   startIndex: number;
   endIndex: number;
+  role?: "header" | "footer";
+  occupied?: boolean;
 };
 
 const rootZone = "root:default-zone";
@@ -34,7 +36,10 @@ const savedSectionStructures = new WeakMap<
   { config: Config; fixedIds: Set<string>; descendantIds: Set<string> }
 >();
 const excludedTypes = new Set([
-  ...mainContentDisallowedComponents,
+  ...mainContentDisallowedComponents.filter(
+    (type): boolean =>
+      !["Header", "ExpandedHeader", "Footer", "ExpandedFooter"].includes(type)
+  ),
   "AdvancedSettings",
   "PageSettings",
   "Directory",
@@ -86,25 +91,43 @@ export function getSavedSectionStructure(
   return structure;
 }
 
-function isRootHeader(item: ComponentData): boolean {
-  return (
+/** Recognize dedicated components and authored layout containers with landmark tags. */
+export function getSavedSectionRole(
+  item: ComponentData
+): SavedSectionDestination["role"] {
+  if (
     ["Header", "ExpandedHeader"].includes(item.type) ||
     ["header", "nav"].includes(item.props.as)
-  );
-}
-
-function isRootFooter(item: ComponentData): boolean {
-  return (
+  ) {
+    return "header";
+  }
+  if (
     ["Footer", "ExpandedFooter"].includes(item.type) ||
     item.props.as === "footer"
-  );
+  ) {
+    return "footer";
+  }
 }
 
-/** Use the main slot when it exists. Keep the root header and footer outside the insertion range. */
+/** Find the root position for a landmark or the insertion range for a body section. */
 export function getSavedSectionDestination(
   data: Data,
-  config: Config
+  config: Config,
+  component?: ComponentData
 ): SavedSectionDestination | undefined {
+  const role = component && getSavedSectionRole(component);
+  if (role) {
+    const index = role === "header" ? 0 : data.content.length;
+    return {
+      zone: rootZone,
+      items: data.content,
+      startIndex: index,
+      endIndex: index,
+      role,
+      occupied: data.content.some((item) => getSavedSectionRole(item) === role),
+    };
+  }
+
   const main = data.content.find((item) => item.type === "MainContent");
   if (main) {
     const items = main.props.content ?? [];
@@ -125,10 +148,16 @@ export function getSavedSectionDestination(
 
   let startIndex = 0;
   let endIndex = data.content.length;
-  while (startIndex < endIndex && isRootHeader(data.content[startIndex])) {
+  while (
+    startIndex < endIndex &&
+    getSavedSectionRole(data.content[startIndex]) === "header"
+  ) {
     startIndex++;
   }
-  while (endIndex > startIndex && isRootFooter(data.content[endIndex - 1])) {
+  while (
+    endIndex > startIndex &&
+    getSavedSectionRole(data.content[endIndex - 1]) === "footer"
+  ) {
     endIndex--;
   }
   return { zone: rootZone, items: data.content, startIndex, endIndex };
@@ -145,22 +174,21 @@ function slotAllows(
   return field?.allow?.includes(type) ?? true;
 }
 
-function isBodyComponent(
+function isSectionComponent(
   item: ComponentData,
   config: Config,
   atRoot: boolean
 ): boolean {
+  const role = getSavedSectionRole(item);
   if (
     excludedTypes.has(item.type) ||
+    (role && !atRoot) ||
     !Object.hasOwn(config.components, item.type) ||
     getGenerationCatalog(config).data.components[item.type]?.nestedOnly
   ) {
     return false;
   }
-  if (
-    atRoot &&
-    (isRootHeader(item) || isRootFooter(item) || item.props.as === "main")
-  ) {
+  if (atRoot && item.props.as === "main") {
     return false;
   }
   const rootMetadata = config.root?.metadata;
@@ -183,7 +211,7 @@ function isBodyComponent(
   return true;
 }
 
-/** Determine whether the selection is a body component in a page-level slot. */
+/** Determine whether the selection is a section in a page-level slot. */
 export function canSaveSection(
   data: Data,
   config: Config,
@@ -193,7 +221,7 @@ export function canSaveSection(
   if (!selector.zone || selector.zone === rootZone) {
     return (
       data.content[selector.index]?.props.id === component.props.id &&
-      isBodyComponent(component, config, true)
+      isSectionComponent(component, config, true)
     );
   }
   const destination = getSavedSectionDestination(data, config);
@@ -201,7 +229,7 @@ export function canSaveSection(
     !!destination &&
     destination.zone === selector.zone &&
     destination.items[selector.index]?.props.id === component.props.id &&
-    isBodyComponent(component, config, false)
+    isSectionComponent(component, config, false)
   );
 }
 
@@ -245,7 +273,8 @@ export function isSavedSectionCompatible(
 ): boolean {
   try {
     if (
-      !isBodyComponent(component, config, !destination.parentId) ||
+      getSavedSectionRole(component) !== destination.role ||
+      !isSectionComponent(component, config, !destination.parentId) ||
       config.components[component.type].permissions?.insert === false
     ) {
       return false;
@@ -355,6 +384,7 @@ export function prepareSavedSectionInsert(
 ): { data: Data; copy: ComponentData; resolved: Promise<ComponentData> } {
   if (
     !Number.isInteger(index) ||
+    destination.occupied ||
     index < destination.startIndex ||
     index > destination.endIndex ||
     !isSavedSectionCompatible(component, config, destination)

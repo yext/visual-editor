@@ -10,7 +10,10 @@ import type { SavedSection } from "../../local-editor/savedSectionsStorage.tsx";
 import { generationCatalogs } from "../../utils/createPuckGenerationCatalog.ts";
 import { getGenerationCatalog } from "../layoutGeneration/shared/catalogRegistry.ts";
 import { isPlainObject } from "../utils/isPlainObject.ts";
-import { getSavedSectionStructure } from "./savedSectionData.ts";
+import {
+  getSavedSectionRole,
+  getSavedSectionStructure,
+} from "./savedSectionData.ts";
 import {
   getSavedSectionDrawerType,
   SavedSectionEditorContext,
@@ -24,46 +27,41 @@ type SlotTransforms = Record<
   (value: unknown, fixed: boolean) => unknown
 >;
 
-/** Apply the same admission rules to a drawer type as its component in the body slot. */
+/** Admit body drawer entries only in the main slot and landmark entries only at the root. */
 function constrainSlot(
   { allow, disallow }: SlotConstraints,
-  drawerTypeToComponentType: ReadonlyMap<string, string>,
+  drawerTypeToBodyType: ReadonlyMap<string, string | undefined>,
   isBody: boolean
 ): SlotConstraints {
-  if (isBody) {
-    const drawerTypes = [...drawerTypeToComponentType];
-    if (disallow) {
-      return {
-        allow,
-        disallow: disallow.concat(
-          drawerTypes
-            .filter(
-              ([, type]): boolean =>
-                disallow.includes(type) && !allow?.includes(type)
-            )
-            .map(([drawerType]): string => drawerType)
-        ),
-      };
-    }
+  const baseAllow = allow?.filter(
+    (type): boolean => !drawerTypeToBodyType.has(type)
+  );
+  if (baseAllow && allow && !disallow) {
     return {
-      allow: allow?.concat(
-        drawerTypes
-          .filter(([, type]): boolean => allow.includes(type))
-          .map(([drawerType]): string => drawerType)
-      ),
-      disallow,
+      allow: isBody
+        ? baseAllow.concat(
+            [...drawerTypeToBodyType]
+              .filter(([, type]): boolean => !!type && allow.includes(type))
+              .map(([drawerType]): string => drawerType)
+          )
+        : baseAllow,
+      disallow: undefined,
     };
   }
-
+  const disallowedDrawers = [...drawerTypeToBodyType]
+    .filter(
+      ([, type]): boolean =>
+        !isBody ||
+        !type ||
+        (!!disallow?.includes(type) && !allow?.includes(type))
+    )
+    .map(([drawerType]): string => drawerType);
   return {
-    allow: allow?.filter(
-      (type): boolean => !drawerTypeToComponentType.has(type)
-    ),
     // Puck treats an allow list as exceptions when a disallow list also exists.
-    disallow:
-      allow && !disallow
-        ? undefined
-        : [...(disallow ?? []), ...drawerTypeToComponentType.keys()],
+    allow: baseAllow,
+    disallow: disallowedDrawers.length
+      ? [...(disallow ?? []), ...disallowedDrawers]
+      : disallow,
   };
 }
 
@@ -85,7 +83,7 @@ function transformSlots<Props extends Record<string, unknown>>(
 /** Apply the drawer rules to both field definitions and runtime slot options. */
 function configureSlots(
   fields: Fields | undefined,
-  drawerTypeToComponentType: ReadonlyMap<string, string>,
+  drawerTypeToBodyType: ReadonlyMap<string, string | undefined>,
   isMainContent = false
 ): { fields: Fields; transforms: SlotTransforms } | undefined {
   if (!fields) {
@@ -104,7 +102,7 @@ function configureSlots(
       configured ??= { ...fields };
       configured[name] = {
         ...field,
-        ...constrainSlot(constraints, drawerTypeToComponentType, isBody),
+        ...constrainSlot(constraints, drawerTypeToBodyType, isBody),
       };
       transforms[name] = (value, fixed): unknown => {
         if (typeof value !== "function") {
@@ -117,7 +115,7 @@ function configureSlots(
               ? { allow: [], disallow: undefined }
               : constrainSlot(
                   { ...constraints, ...options },
-                  drawerTypeToComponentType,
+                  drawerTypeToBodyType,
                   isBody
                 )),
           });
@@ -129,7 +127,7 @@ function configureSlots(
           : field.type === "array" && "arrayFields" in field
             ? field.arrayFields
             : undefined;
-      const nested = configureSlots(nestedFields, drawerTypeToComponentType);
+      const nested = configureSlots(nestedFields, drawerTypeToBodyType);
       if (!nested) {
         continue;
       }
@@ -169,7 +167,7 @@ export function withSavedSectionDrawers<T extends Config>(
   config: T,
   sections: SavedSection[]
 ): T {
-  const drawerTypeToComponentType = new Map<string, string>();
+  const drawerTypeToBodyType = new Map<string, string | undefined>();
   const drawerComponents: Config["components"] = {};
   for (const section of sections) {
     const drawerType = getSavedSectionDrawerType(section);
@@ -179,7 +177,12 @@ export function withSavedSectionDrawers<T extends Config>(
     ) {
       continue;
     }
-    drawerTypeToComponentType.set(drawerType, section.component.type);
+    drawerTypeToBodyType.set(
+      drawerType,
+      getSavedSectionRole(section.component)
+        ? undefined
+        : section.component.type
+    );
     drawerComponents[drawerType] = {
       label: section.name,
       fields: {},
@@ -191,7 +194,7 @@ export function withSavedSectionDrawers<T extends Config>(
   for (const [type, component] of Object.entries(config.components)) {
     const slots = configureSlots(
       component.fields,
-      drawerTypeToComponentType,
+      drawerTypeToBodyType,
       type === "MainContent"
     );
     components[type] = {
@@ -207,15 +210,16 @@ export function withSavedSectionDrawers<T extends Config>(
         if (!fixedIds.has(item.props.id)) {
           return permissions;
         }
+        const isDescendant = descendantIds.has(item.props.id);
         return {
           ...params.permissions,
           ...permissions,
           insert: false,
-          ...(descendantIds.has(item.props.id) && {
+          ...((isDescendant || getSavedSectionRole({ ...item, type })) && {
             drag: false,
             duplicate: false,
-            delete: false,
           }),
+          ...(isDescendant && { delete: false }),
         };
       },
       ...(slots && {
@@ -238,8 +242,8 @@ export function withSavedSectionDrawers<T extends Config>(
   }
   const root = config.root;
   const rootSlots =
-    drawerTypeToComponentType.size &&
-    configureSlots(root?.fields, drawerTypeToComponentType);
+    drawerTypeToBodyType.size &&
+    configureSlots(root?.fields, drawerTypeToBodyType);
   const rootRender = root?.render;
   if (rootSlots) {
     configured.root = {

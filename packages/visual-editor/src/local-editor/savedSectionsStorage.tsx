@@ -3,6 +3,7 @@ import React from "react";
 import { toast } from "sonner";
 import { v4 as uuidv4, v5 as uuidv5 } from "uuid";
 import { z } from "zod";
+import { isDeepEqual } from "../utils/deepEqual.ts";
 import {
   canSaveSection,
   getSavedSectionDestination,
@@ -15,10 +16,16 @@ export type SavedSection = {
   component: ComponentData;
 };
 
+export class SavedSectionConflictError extends Error {}
+
 export const SavedSectionsContext = React.createContext<{
   sections: SavedSection[];
   saveSection: (name: string, component: ComponentData) => void;
-  deleteSection: (sectionId: string) => void;
+  updateSection: (
+    original: SavedSection,
+    component: ComponentData
+  ) => Promise<void>;
+  deleteSection: (sectionId: string) => Promise<void>;
 } | null>(null);
 
 const savedSectionSchema = z.object({
@@ -160,23 +167,52 @@ export function SavedSectionsProvider({
     [prefix]
   );
 
-  const deleteSection = React.useCallback(
-    (sectionId: string): void => {
-      window.localStorage.removeItem(`${prefix}${sectionId}`);
-      setSections((current): SavedSection[] =>
-        current.filter((section): boolean => section.id !== sectionId)
-      );
+  // Serialize changes to the same record across tabs when Web Locks are available.
+  const changeSection = React.useCallback(
+    async (sectionId: string, change: (key: string) => void): Promise<void> => {
+      const key = `${prefix}${sectionId}`;
+      if (window.navigator.locks) {
+        await window.navigator.locks.request(key, (): void => change(key));
+      } else {
+        change(key);
+      }
+      setSections(readSavedSections(prefix));
     },
     [prefix]
+  );
+  const updateSection = React.useCallback(
+    (original: SavedSection, component: ComponentData): Promise<void> =>
+      changeSection(original.id, (key): void => {
+        const current = savedSectionSchema.safeParse(
+          JSON.parse(window.localStorage.getItem(key) ?? "null")
+        );
+        if (!current.success || !isDeepEqual(current.data, original)) {
+          throw new SavedSectionConflictError(
+            "Saved section changed or was deleted."
+          );
+        }
+        const serialized = JSON.stringify({ ...current.data, component });
+        savedSectionSchema.parse(JSON.parse(serialized));
+        window.localStorage.setItem(key, serialized);
+      }),
+    [changeSection]
+  );
+  const deleteSection = React.useCallback(
+    (sectionId: string): Promise<void> =>
+      changeSection(sectionId, (key): void =>
+        window.localStorage.removeItem(key)
+      ),
+    [changeSection]
   );
 
   const value = React.useMemo(
     (): NonNullable<React.ContextType<typeof SavedSectionsContext>> => ({
       sections,
       saveSection,
+      updateSection,
       deleteSection,
     }),
-    [sections, saveSection, deleteSection]
+    [sections, saveSection, updateSection, deleteSection]
   );
   return (
     <SavedSectionsContext.Provider value={value}>

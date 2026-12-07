@@ -12,7 +12,7 @@ import {
 
 const render = (): ReactElement => createElement("div");
 
-it("when the page has a shell, then only its body sections can be saved", (): void => {
+it("when the page has a shell, then its landmarks and body sections can be saved", (): void => {
   const config: Config = {
     components: {
       MainContent: {
@@ -63,10 +63,13 @@ it("when the page has a shell, then only its body sections can be saved", (): vo
       destination.items[0]
     )
   ).toBe(true);
+  for (const index of [0, 2]) {
+    expect(canSaveSection(data, config, { index }, data.content[index])).toBe(
+      true
+    );
+  }
   for (const { component, selector } of [
-    { component: data.content[0], selector: { index: 0 } },
     { component: data.content[1], selector: { index: 1 } },
-    { component: data.content[2], selector: { index: 2 } },
     {
       component: destination.items[0].props.content[0],
       selector: { zone: "section:content", index: 0 },

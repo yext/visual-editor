@@ -21,6 +21,7 @@ import {
 import { synchronizeManualCardSlots } from "../layoutGeneration/shared/synchronizeManualCardSlots.ts";
 import { ValidationReporters } from "../puck/components/ValidationReporters.tsx";
 import { clonePuckResolveData } from "../utils/clonePuckResolveData.ts";
+import type { SavedSectionEditOptions } from "./SavedSectionEditSession.tsx";
 import { SavedSectionEditor } from "./SavedSectionEditor.tsx";
 
 const devLogger = new DevLogger();
@@ -77,9 +78,11 @@ export const LayoutPreviewOverride = ({
 export const LayoutPuckOverride = ({
   children,
   savedSectionActionRef,
+  getSectionEditOptions,
 }: {
   children: React.ReactNode;
   savedSectionActionRef?: React.MutableRefObject<OnAction | undefined>;
+  getSectionEditOptions?: () => SavedSectionEditOptions;
 }) => {
   const getPuck = useGetPuck();
   const puckData = usePuck((puck) => puck.appState.data);
@@ -153,6 +156,7 @@ export const LayoutPuckOverride = ({
         streamDocument={streamDocument}
         blocked={!!isGenerationActive || !!intent?.blocked}
         actionRef={savedSectionActionRef}
+        getSectionEditOptions={getSectionEditOptions}
       >
         {children}
       </SavedSectionEditor>

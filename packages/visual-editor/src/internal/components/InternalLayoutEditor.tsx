@@ -1,7 +1,7 @@
 import { translatedPuckFieldOverrides } from "../../fields/translatedPuckFieldOverrides.tsx";
 import { withGenerationCatalog } from "../../utils/createPuckGenerationCatalog.ts";
 import { getGenerationCatalog } from "../layoutGeneration/shared/catalogRegistry.ts";
-import { blockSearchPlugin } from "../../editor/blockSearchPlugin.tsx";
+import { SearchableBlocks } from "../../editor/blockSearchPlugin.tsx";
 import {
   ActionBar,
   AppState,
@@ -144,6 +144,7 @@ export const InternalLayoutEditor = ({
   const editorRef = React.useRef<HTMLDivElement>(null);
   const intent = React.useContext(IntentPageGenerationContext);
   const savedSections = React.useContext(SavedSectionsContext)?.sections;
+  const sectionEditHost = useRef<HTMLDivElement>(null);
   const savedSectionActionRef = useRef<OnAction>();
   const onPuckAction = useCallback<OnAction>(
     (action, state, previous): void => {
@@ -151,15 +152,6 @@ export const InternalLayoutEditor = ({
     },
     []
   );
-  const SavedSectionPuckOverride = useCallback(
-    ({ children }: { children: React.ReactNode }): React.ReactElement => (
-      <LayoutPuckOverride savedSectionActionRef={savedSectionActionRef}>
-        {children}
-      </LayoutPuckOverride>
-    ),
-    []
-  );
-
   const layoutGenerationActive =
     (chatUi?.chat.isGeneratingPage ?? false) || (intent?.blocked ?? false);
   React.useEffect(() => {
@@ -171,10 +163,9 @@ export const InternalLayoutEditor = ({
   // Keep plugin sidebar fields mounted when saved state changes.
   const plugins = React.useMemo(
     () => [
-      blockSearchPlugin,
       { ...blocks, label: pt("sections", "Sections") },
       outline,
-      ...(!!chatUi ? [layoutGenerationChatPlugin] : []),
+      ...(chatUi ? [layoutGenerationChatPlugin] : []),
     ],
     [i18n.language, chatUi]
   );
@@ -367,6 +358,27 @@ export const InternalLayoutEditor = ({
         : translatedPuckConfigWithRootFields,
     [translatedPuckConfigWithRootFields, savedSections]
   );
+  const sectionEditOptions = {
+    config: translatedPuckConfigWithRootFields,
+    host: sectionEditHost,
+    fieldTransforms,
+    metadata,
+  };
+  const sectionEditOptionsRef = useRef(sectionEditOptions);
+  sectionEditOptionsRef.current = sectionEditOptions;
+  const EditableSectionPuckOverride = useCallback(
+    ({ children }: { children: React.ReactNode }): React.ReactElement => (
+      <LayoutPuckOverride
+        savedSectionActionRef={savedSectionActionRef}
+        getSectionEditOptions={(): typeof sectionEditOptions =>
+          sectionEditOptionsRef.current
+        }
+      >
+        {children}
+      </LayoutPuckOverride>
+    ),
+    []
+  );
 
   // Prevent setPointerCapture errors by wrapping the native method, this is a workaround for a bug in the Puck library where the pointer gets stuck in a drag state when it is no longer active.
   React.useEffect(() => {
@@ -454,6 +466,7 @@ export const InternalLayoutEditor = ({
 
   return (
     <EntityTooltipsProvider>
+      {savedSections && <div ref={sectionEditHost} />}
       <div
         ref={editorRef}
         style={{ display: "contents" }}
@@ -468,6 +481,7 @@ export const InternalLayoutEditor = ({
           plugins={plugins}
           onAction={savedSections ? onPuckAction : undefined}
           overrides={{
+            drawer: SearchableBlocks,
             componentOverlay: TransformedFieldTooltip,
             fields: fieldsOverride,
             header: () => (
@@ -686,7 +700,9 @@ export const InternalLayoutEditor = ({
               );
             },
             fieldLabel: LayoutFieldLabel,
-            puck: savedSections ? SavedSectionPuckOverride : LayoutPuckOverride,
+            puck: savedSections
+              ? EditableSectionPuckOverride
+              : LayoutPuckOverride,
             preview: LayoutPreviewOverride,
           }}
           metadata={metadata}
