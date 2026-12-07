@@ -1663,6 +1663,26 @@ describe("getSchema - custom markup", () => {
     );
   });
 
+  it.each([
+    [
+      "<h2>Caf&eacute; &#233; &#xE9;</h2><p>Open <b>daily</b> &amp; &quot;late&quot; &lt;3.</p>",
+      'Café é é\nOpen daily & "late" <3.',
+    ],
+    ["<p>&amp;lt; and &lt;b&gt;</p>", "&lt; and <b>"],
+    ["<p>&Eacute; &#x1F600; &unknown;</p>", "É 😀 &unknown;"],
+    ["<p>&#0; &#xD800; &#x110000;</p>", "\uFFFD \uFFFD \uFFFD"],
+    ["Already plain text", "Already plain text"],
+    [undefined, ""],
+    [null, ""],
+    [42, ""],
+  ])("serializes the plain text of Custom Schema HTML %s", (html, text) => {
+    const output = renderCustom(
+      '{{#with faq}}{"text": {{json (stripHtml this.answer.html)}} }{{/with}}',
+      { faq: { answer: { html } } }
+    );
+    expect(JSON.parse(output as string)).toEqual({ text });
+  });
+
   it("keeps serialized entity values inside multiple authored JSON-LD scripts", () => {
     const name = '</script><script>alert("injected")</script><!--';
     const nested = { values: [name, "<script>", "A & B"] };

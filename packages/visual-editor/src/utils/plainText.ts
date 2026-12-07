@@ -8,27 +8,53 @@ export const isRichText = (value: unknown): value is RichText => {
   return typeof value === "object" && value !== null && "html" in value;
 };
 
-/** Replaces HTML encoded values with their unicode equivalents */
-const decodeHtmlEntities = (value: string): string => {
-  return value
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/&apos;/gi, "'")
-    .replace(/&copy;/gi, "\u00a9")
-    .replace(/&reg;/gi, "\u00ae")
-    .replace(/&trade;/gi, "\u2122")
-    .replace(/&ndash;/gi, "\u2013")
-    .replace(/&mdash;/gi, "\u2014")
-    .replace(/&hellip;/gi, "\u2026")
-    .replace(/&lsquo;/gi, "\u2018")
-    .replace(/&rsquo;/gi, "\u2019")
-    .replace(/&ldquo;/gi, "\u201c")
-    .replace(/&rdquo;/gi, "\u201d");
-};
+const namedHtmlEntities = new Map([
+  ["nbsp", " "],
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+  ["copy", "©"],
+  ["reg", "®"],
+  ["trade", "™"],
+  ["ndash", "–"],
+  ["mdash", "—"],
+  ["hellip", "…"],
+  ["lsquo", "‘"],
+  ["rsquo", "’"],
+  ["ldquo", "“"],
+  ["rdquo", "”"],
+  ["eacute", "é"],
+  ["Eacute", "É"],
+]);
+
+const decodeHtmlEntities = (value: string): string =>
+  // A single pass prevents replacement text from being decoded a second time.
+  value.replace(
+    /&(#(?:x[0-9a-f]+|\d+)|[a-z][a-z0-9]*);/gi,
+    (entity, reference: string) => {
+      if (!reference.startsWith("#")) {
+        return (
+          namedHtmlEntities.get(reference) ??
+          namedHtmlEntities.get(reference.toLowerCase()) ??
+          entity
+        );
+      }
+
+      const codePoint = /^#x/i.test(reference)
+        ? Number.parseInt(reference.slice(2), 16)
+        : Number.parseInt(reference.slice(1), 10);
+      if (
+        codePoint === 0 ||
+        codePoint > 0x10ffff ||
+        (codePoint >= 0xd800 && codePoint <= 0xdfff)
+      ) {
+        return "\uFFFD";
+      }
+      return String.fromCodePoint(codePoint);
+    }
+  );
 
 export const richTextHtmlToPlainText = (html?: string): string => {
   if (!html) {
@@ -37,9 +63,7 @@ export const richTextHtmlToPlainText = (html?: string): string => {
 
   const withLineBreaks = html
     .replace(/<\s*br\s*\/?\s*>/gi, "\n")
-    .replace(/<\/\s*p\s*>/gi, "\n")
-    .replace(/<\/\s*div\s*>/gi, "\n")
-    .replace(/<\/\s*li\s*>/gi, "\n");
+    .replace(/<\/\s*(?:p|div|li|h[1-6])\s*>/gi, "\n");
   const withoutTags = withLineBreaks.replace(/<[^>]+>/g, "");
   const decoded = decodeHtmlEntities(withoutTags);
 
