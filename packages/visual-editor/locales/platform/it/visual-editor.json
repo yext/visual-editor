@@ -467,6 +467,7 @@
     "restartNotice": "Il riavvio sostituirà il tentativo precedente.",
     "retryDraftSave": "Riprova a salvare la bozza",
     "retryingPlan": "Nuovo tentativo di piano...",
+    "savedSectionScope": "L'assistente può modificare questa sezione e i relativi elementi secondari. Mantieni la radice della sezione e il tema della pagina al loro posto.",
     "sectionAdded": "Aggiunta questa sezione.",
     "sectionChanges": "Modifiche alla sezione: {{outcomes}}.",
     "sectionKept": "Mantieni questa sezione.",

@@ -460,6 +460,7 @@
     "restartNotice": "Omstart vil erstatte forrige forsøk.",
     "retryDraftSave": "Prøv å lagre utkastet på nytt",
     "retryingPlan": "Prøver planen på nytt …",
+    "savedSectionScope": "Assistenten kan redigere denne delen og dens underordnede. Hold seksjonsroten og sidetemaet på plass.",
     "sectionAdded": "Lagt til denne delen.",
     "sectionChanges": "Seksjonsendringer: {{outcomes}}.",
     "sectionKept": "Beholdt denne delen.",

@@ -5,6 +5,7 @@ import { slottedFixture } from "../layoutGeneration/testing/slottedFixtures.ts";
 import {
   canSaveSection,
   getSavedSectionDestination,
+  getSavedSectionStructure,
   isSavedSectionCompatible,
   prepareSavedSectionInsert,
   snapshotSavedSection,
@@ -286,3 +287,51 @@ it("when cards are linked, then saving preserves manual cards and inserting reso
   );
   expect(props.data.constantValue).toEqual([{ id: manualCard.props.id }]);
 });
+
+it.each([true, false])(
+  "when a generated page has landmarks then their descendants have fixed structure (brand layout %s)",
+  (brandLayout): void => {
+    const config: Config = {
+      components: {
+        Box: { fields: { content: { type: "slot" } }, render },
+        Text: { render },
+      },
+    };
+    const data: Data<any, { title?: string; brandLayoutRunId?: string }> = {
+      root: { props: brandLayout ? { brandLayoutRunId: "run" } : {} },
+      content: [
+        {
+          type: "Box",
+          props: {
+            id: "header",
+            as: "header",
+            generatedSectionName: brandLayout ? undefined : "Header",
+            content: [{ type: "Text", props: { id: "header-text" } }],
+          },
+        },
+        {
+          type: "Box",
+          props: {
+            id: "body",
+            generatedSectionName: "About us",
+            content: [{ type: "Text", props: { id: "body-text" } }],
+          },
+        },
+        {
+          type: "Box",
+          props: {
+            id: "footer",
+            as: "footer",
+            generatedSectionName: brandLayout ? undefined : "Footer",
+            content: [{ type: "Text", props: { id: "footer-text" } }],
+          },
+        },
+      ],
+    };
+    expect(getSavedSectionStructure(data, config)).toEqual({
+      config,
+      fixedIds: new Set(["header", "header-text", "footer", "footer-text"]),
+      descendantIds: new Set(["header-text", "footer-text"]),
+    });
+  }
+);

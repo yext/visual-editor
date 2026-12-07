@@ -460,6 +460,7 @@
     "restartNotice": "Omstart ersätter det tidigare försöket.",
     "retryDraftSave": "Försök att spara utkast igen",
     "retryingPlan": "Försöker planen igen...",
+    "savedSectionScope": "Assistenten kan redigera detta avsnitt och dess underordnade. Håll avsnittsroten och sidtema på plats.",
     "sectionAdded": "Lade till detta avsnitt.",
     "sectionChanges": "Avsnittsändringar: {{outcomes}}.",
     "sectionKept": "Behöll det här avsnittet.",

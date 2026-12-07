@@ -425,11 +425,22 @@ export const SavedSectionEditor = ({
             history.histories[history.index]?.state.data,
             before.data
           );
+          const occupiedIndex = destination?.occupiedIndex;
           dispatch({
             type: "set",
             state: buildPuckHistoryState(before.data, {
               ...appState.ui,
-              itemSelector: before.ui.itemSelector,
+              ...(occupiedIndex !== undefined && destination
+                ? {
+                    // The outline can reveal a landmark even when its canvas content is hidden.
+                    plugin: { ...appState.ui.plugin, current: "outline" },
+                    leftSideBarVisible: true,
+                    itemSelector: {
+                      zone: destination.zone,
+                      index: occupiedIndex,
+                    },
+                  }
+                : { itemSelector: before.ui.itemSelector }),
               isDragging: false,
             }),
             recordHistory: true,
@@ -438,7 +449,7 @@ export const SavedSectionEditor = ({
             ? { data: getPuck().appState.data, history }
             : undefined;
           toast.error(
-            destination?.occupied
+            occupiedIndex !== undefined
               ? pt(
                   "savedSectionPositionOccupied",
                   "Remove the existing header or footer before adding another."

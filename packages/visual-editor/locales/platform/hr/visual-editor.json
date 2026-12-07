@@ -467,6 +467,7 @@
     "restartNotice": "Ponovno pokretanje će zamijeniti prethodni pokušaj.",
     "retryDraftSave": "Pokušaj ponovno spremiti skicu",
     "retryingPlan": "Ponovni pokušaj plana...",
+    "savedSectionScope": "Pomoćnik može uređivati ​​ovaj odjeljak i njegove potomke. Zadržite korijen odjeljka i temu stranice na mjestu.",
     "sectionAdded": "Dodan ovaj odjeljak.",
     "sectionChanges": "Promjene odjeljka: {{outcomes}}.",
     "sectionKept": "Zadržao ovaj odjeljak.",

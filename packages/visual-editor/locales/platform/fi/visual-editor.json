@@ -460,6 +460,7 @@
     "restartNotice": "Uudelleenkäynnistys korvaa edellisen yrityksen.",
     "retryDraftSave": "Yritä luonnoksen tallentamista uudelleen",
     "retryingPlan": "Yritetään suunnitelmaa uudelleen…",
+    "savedSectionScope": "Avustaja voi muokata tätä osiota ja sen lapsia. Pidä osion juuri ja sivuteema paikoillaan.",
     "sectionAdded": "Lisätty tämä osio.",
     "sectionChanges": "Osion muutokset: {{outcomes}}.",
     "sectionKept": "Säilytti tämän osan.",

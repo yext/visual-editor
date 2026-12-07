@@ -579,6 +579,10 @@ it("when saved landmarks are dropped, then only the matching empty root position
       expect(getPuck().history.index).toBe(1);
       expect(getPuck().appState.data.content).toHaveLength(2);
       expect(getPuck().appState.data.content[1].props.content).toEqual([]);
+      if (name === "header") {
+        expect(getPuck().selectedItem?.props.id).toBe(header.props.id);
+        expect(getPuck().appState.ui.plugin.current).toBe("outline");
+      }
     }
     expect(toaster).toHaveBeenCalledWith(
       "Remove the existing header or footer before adding another."
@@ -590,10 +594,20 @@ it("when saved landmarks are dropped, then only the matching empty root position
       getPuck().dispatch({ type: "remove", zone: rootZone, index: 0 })
     );
     await waitFor((): void => expect(getPuck().history.index).toBe(3));
-    await drop("header", rootZone, 0);
+    act((): void =>
+      getPuck().dispatch({ type: "remove", zone: rootZone, index: 1 })
+    );
     await waitFor((): void => expect(getPuck().history.index).toBe(4));
+    expect(getPuck().appState.data.content).toHaveLength(1);
+    await drop("header", rootZone, 0);
+    await waitFor((): void => expect(getPuck().history.index).toBe(5));
+    await drop("footer", rootZone, 2);
+    await waitFor((): void => expect(getPuck().history.index).toBe(6));
     expect(getPuck().appState.data.content[0].props.id).not.toBe(
       header.props.id
+    );
+    expect(getPuck().appState.data.content[2].props.id).not.toBe(
+      footer.props.id
     );
     firstGroup.unmount();
 

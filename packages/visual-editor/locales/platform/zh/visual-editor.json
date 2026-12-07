@@ -460,6 +460,7 @@
     "restartNotice": "重新启动将取代之前的尝试。",
     "retryDraftSave": "重试草稿保存",
     "retryingPlan": "重试计划...",
+    "savedSectionScope": "助理可以编辑此部分及其子部分。保持部分根目录和页面主题不变。",
     "sectionAdded": "添加了此部分。",
     "sectionChanges": "部分更改：{{outcomes}}。",
     "sectionKept": "保留了这一段。",

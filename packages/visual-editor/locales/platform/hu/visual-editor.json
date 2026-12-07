@@ -460,6 +460,7 @@
     "restartNotice": "Az újraindítás felülírja az előző kísérletet.",
     "retryDraftSave": "Vázlat mentésének újrapróbálása",
     "retryingPlan": "Terv újrapróbálkozása…",
+    "savedSectionScope": "Az asszisztens szerkesztheti ezt a részt és gyermekeit. Tartsa a helyén a szakasz gyökerét és az oldaltémát.",
     "sectionAdded": "Hozzáadta ezt a részt.",
     "sectionChanges": "Szakaszmódosítások: {{outcomes}}.",
     "sectionKept": "Megtartotta ezt a részt.",

@@ -1,10 +1,17 @@
 import React from "react";
+import type { GenerationEnvironment } from "../shared/contracts.ts";
 import type { LayoutGenerationChatCanvas } from "./LayoutGenerationChatCanvas.ts";
 import type { useLayoutGenerationChat } from "./useLayoutGenerationChat.ts";
 
 /** Present only while layout generation is enabled. */
 export const LayoutGenerationChatContext =
   React.createContext<LayoutGenerationChatCanvas | null>(null);
+
+/** Share Local Editor's generation setup without sharing its chat or canvas. */
+export const LocalGenerationEnvironmentContext = React.createContext<{
+  environment: GenerationEnvironment;
+  layoutId: string;
+} | null>(null);
 type Chat = ReturnType<typeof useLayoutGenerationChat>;
 
 type LayoutGenerationChatUi = {

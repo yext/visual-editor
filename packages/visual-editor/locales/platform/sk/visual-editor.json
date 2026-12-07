@@ -474,6 +474,7 @@
     "restartNotice": "Reštartovanie nahradí predchádzajúci pokus.",
     "retryDraftSave": "Znova skúsiť uložiť koncept",
     "retryingPlan": "Opakuje sa pokus o plán…",
+    "savedSectionScope": "Asistent môže upravovať túto sekciu a jej deti. Ponechajte koreň sekcie a tému stránky na mieste.",
     "sectionAdded": "Pridaná táto sekcia.",
     "sectionChanges": "Zmeny sekcie: {{outcomes}}.",
     "sectionKept": "Túto sekciu si ponechajte.",

@@ -5,6 +5,7 @@ import type { LocalDevOptions } from "../editor/types.ts";
 import {
   LayoutGenerationChatContext,
   LayoutGenerationChatUiProvider,
+  LocalGenerationEnvironmentContext,
 } from "../internal/layoutGeneration/chat/contexts.tsx";
 import { lockEditorInteraction } from "../internal/layoutGeneration/chat/lockEditorInteraction.ts";
 import { useLayoutGenerationChat } from "../internal/layoutGeneration/chat/useLayoutGenerationChat.ts";
@@ -209,6 +210,13 @@ export const LocalEditorShell = ({
     generationEntity
   );
   const chat = useLayoutGenerationChat(generationEnvironment, selectedLayoutId);
+  const sectionGeneration = React.useMemo(
+    () =>
+      generationEnvironment
+        ? { environment: generationEnvironment, layoutId: selectedLayoutId }
+        : null,
+    [generationEnvironment, selectedLayoutId]
+  );
   React.useEffect(() => {
     if (selectedMode === "theme" || previewContext) {
       chat.cancel();
@@ -732,17 +740,21 @@ export const LocalEditorShell = ({
                         : undefined
                     }
                   >
-                    <Editor
-                      key={editorKey}
-                      document={streamDocument}
-                      componentRegistry={componentRegistry}
-                      localDev={true}
-                      localDevOptions={editorLocalDevOptions}
-                      forceThemeMode={selectedMode === "theme"}
-                      sectionLibraryMigrationRegistry={
-                        sectionLibraryMigrationRegistry
-                      }
-                    />
+                    <LocalGenerationEnvironmentContext.Provider
+                      value={sectionGeneration}
+                    >
+                      <Editor
+                        key={editorKey}
+                        document={streamDocument}
+                        componentRegistry={componentRegistry}
+                        localDev={true}
+                        localDevOptions={editorLocalDevOptions}
+                        forceThemeMode={selectedMode === "theme"}
+                        sectionLibraryMigrationRegistry={
+                          sectionLibraryMigrationRegistry
+                        }
+                      />
+                    </LocalGenerationEnvironmentContext.Provider>
                   </SavedSectionsProvider>
                 </LayoutGenerationChatUiProvider>
               </LayoutGenerationChatContext.Provider>

@@ -474,6 +474,7 @@
     "restartNotice": "Restartování nahradí předchozí pokus.",
     "retryDraftSave": "Znovu zkusit uložit koncept",
     "retryingPlan": "Opakování plánu…",
+    "savedSectionScope": "Asistent může upravovat tuto sekci a její potomky. Udržujte kořen sekce a motiv stránky na místě.",
     "sectionAdded": "Přidána tato sekce.",
     "sectionChanges": "Změny sekce: {{outcomes}}.",
     "sectionKept": "Tuto sekci si ponechal.",

@@ -460,6 +460,7 @@
     "restartNotice": "Opnieuw opstarten vervangt de vorige poging.",
     "retryDraftSave": "Probeer het concept opnieuw op te slaan",
     "retryingPlan": "Plan opnieuw proberen…",
+    "savedSectionScope": "De assistent kan deze sectie en de onderliggende secties bewerken. Houd de sectiehoofdmap en het paginathema op hun plaats.",
     "sectionAdded": "Deze sectie toegevoegd.",
     "sectionChanges": "Sectiewijzigingen: {{outcomes}}.",
     "sectionKept": "Deze sectie bewaard.",

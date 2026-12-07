@@ -474,6 +474,7 @@
     "restartNotice": "Ponowne uruchomienie zastąpi poprzednią próbę.",
     "retryDraftSave": "Spróbuj ponownie zapisać wersję roboczą",
     "retryingPlan": "Ponawiam próbę planu…",
+    "savedSectionScope": "Asystent może edytować tę sekcję i jej elementy podrzędne. Zachowaj katalog główny sekcji i motyw strony na swoim miejscu.",
     "sectionAdded": "Dodano tę sekcję.",
     "sectionChanges": "Zmiany sekcji: {{outcomes}}.",
     "sectionKept": "Zachowałem tę sekcję.",

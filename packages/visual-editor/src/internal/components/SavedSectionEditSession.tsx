@@ -26,6 +26,16 @@ import {
 import { withGenerationCatalog } from "../../utils/createPuckGenerationCatalog.ts";
 import { pt } from "../../utils/i18n/platform.ts";
 import type { StreamDocument } from "../../utils/types/StreamDocument.ts";
+import {
+  LayoutGenerationChatContext,
+  LayoutGenerationChatUiProvider,
+  LocalGenerationEnvironmentContext,
+} from "../layoutGeneration/chat/contexts.tsx";
+import { LayoutGenerationChatBridge } from "../layoutGeneration/chat/LayoutGenerationChatBridge.tsx";
+import { layoutGenerationChatPlugin } from "../layoutGeneration/chat/LayoutGenerationChatPlugin.tsx";
+import { lockEditorInteraction } from "../layoutGeneration/chat/lockEditorInteraction.ts";
+import { useLayoutGenerationChat } from "../layoutGeneration/chat/useLayoutGenerationChat.ts";
+import type { GenerationEnvironment } from "../layoutGeneration/shared/contracts.ts";
 import { getGenerationCatalog } from "../layoutGeneration/shared/catalogRegistry.ts";
 import { synchronizeManualCardSlots } from "../layoutGeneration/shared/synchronizeManualCardSlots.ts";
 import { fieldsOverride } from "../puck/components/FieldsOverride.tsx";
@@ -43,6 +53,7 @@ import { SavedSectionEditorContext } from "./savedSectionEditorContext.ts";
 
 const usePuck = createUsePuck();
 const rootZone = "root:default-zone";
+const assistantPlugins = [layoutGenerationChatPlugin];
 
 export type SavedSectionEditOptions = {
   config: Config;
@@ -66,8 +77,10 @@ type EditSessionProps = {
 /** Keep manual card backups current inside the draft while Puck edits their visible slots. */
 function DraftEditor({
   children,
+  streamDocument,
 }: {
   children: React.ReactNode;
+  streamDocument: StreamDocument;
 }): React.ReactElement {
   const getPuck = useGetPuck();
   const data = usePuck((state) => state.appState.data);
@@ -78,7 +91,12 @@ function DraftEditor({
       dispatch({ type: "setData", data: synchronized, recordHistory: false });
     }
   }, [data, getPuck]);
-  return <InspectorSession>{children}</InspectorSession>;
+  return (
+    <InspectorSession>
+      <LayoutGenerationChatBridge streamDocument={streamDocument} />
+      {children}
+    </InspectorSession>
+  );
 }
 
 function DraftPreview({
@@ -86,9 +104,13 @@ function DraftPreview({
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
+  const canvas = React.useContext(LayoutGenerationChatContext);
   const preventNavigation = (event: React.MouseEvent): void => {
     if ((event.target as Element).closest?.("a[href], area[href]")) {
       event.preventDefault();
+    }
+    if ((event.target as Element).closest?.("[data-puck-component]")) {
+      canvas?.restoreSelectionContext();
     }
   };
   return (
@@ -118,12 +140,66 @@ export function SavedSectionEditSession({
   onClose,
 }: EditSessionProps): React.ReactElement {
   const storage = React.useContext(SavedSectionsContext);
+  const generation = React.useContext(LocalGenerationEnvironmentContext);
   const [data, setData] = React.useState<Data>();
   const [error, setError] = React.useState("");
   const [saving, setSaving] = React.useState(false);
   const savingRef = React.useRef(false);
+  const dialog = React.useRef<HTMLDivElement>(null);
   const { config, fieldTransforms, iframe, host } = options;
   const draftId = section.component.props.id;
+  const environment = React.useMemo((): GenerationEnvironment | null => {
+    const source = generation?.environment;
+    const type = section.component.type;
+    if (
+      !source ||
+      !Object.hasOwn(source.catalog.data.components, type) ||
+      !source.catalog.data.components[type].generation
+    ) {
+      return null;
+    }
+    // The isolated canvas has one root, even for sections normally in MainContent.
+    return {
+      ...source,
+      entity: source.entity && { ...source.entity, streamDocument },
+      catalog: Object.create(Object.getPrototypeOf(source.catalog), {
+        ...Object.getOwnPropertyDescriptors(source.catalog),
+        puckOptions: {
+          value: {
+            ...source.catalog.puckOptions,
+            rootAllowedComponentIds: [type],
+          },
+          enumerable: true,
+          configurable: true,
+        },
+      }),
+    };
+  }, [generation?.environment, section.component.type, streamDocument]);
+  const chat = useLayoutGenerationChat(
+    environment,
+    generation?.layoutId ?? "",
+    section.id,
+    section.component
+  );
+  const { cancel, isStreaming } = chat;
+  const closeDraft = React.useCallback((): void => {
+    cancel();
+    onClose();
+  }, [cancel, onClose]);
+  React.useLayoutEffect((): (() => void) | undefined => {
+    if (isStreaming && dialog.current) {
+      return lockEditorInteraction(dialog.current, {
+        selector: "[data-saved-section-cancel]",
+        onEscape: closeDraft,
+      });
+    }
+  }, [isStreaming, closeDraft]);
+  const DraftOverride = React.useCallback(
+    ({ children }: { children: React.ReactNode }): React.ReactElement => (
+      <DraftEditor streamDocument={streamDocument}>{children}</DraftEditor>
+    ),
+    [streamDocument]
+  );
   const draftConfig = React.useMemo((): Config => {
     const component = config.components[section.component.type];
     const draft: Config = {
@@ -205,7 +281,7 @@ export function SavedSectionEditSession({
 
   const saveChanges = async (): Promise<void> => {
     const session = sessionRef.current?.();
-    if (!session || savingRef.current || !storage) {
+    if (!session || savingRef.current || isStreaming || !storage) {
       return;
     }
     savingRef.current = true;
@@ -248,13 +324,15 @@ export function SavedSectionEditSession({
       open
       onOpenChange={(open): void => {
         if (!open && !savingRef.current) {
-          onClose();
+          closeDraft();
         }
       }}
     >
       <Portal container={host.current}>
         <Content
+          ref={dialog}
           data-saved-section-edit=""
+          aria-busy={isStreaming || undefined}
           className="ve-fixed ve-inset-0 ve-z-50 ve-bg-white ve-outline-none"
           aria-describedby={undefined}
           onInteractOutside={(event): void => event.preventDefault()}
@@ -277,40 +355,51 @@ export function SavedSectionEditSession({
           </Title>
           {data ? (
             <SavedSectionEditorContext.Provider value={null}>
-              <Puck<Config>
-                config={draftConfig}
-                data={data}
-                ui={{
-                  itemSelector: { zone: rootZone, index: 0 },
-                  plugin: { current: "blocks" },
-                  viewports,
-                }}
-                metadata={metadata}
-                fieldTransforms={fieldTransforms}
-                iframe={iframe}
-                dnd={{ enableDragHandle: true, disableOutlineDrag: true }}
-                overrides={{
-                  puck: DraftEditor,
-                  iframe: loadMapboxIntoIframe,
-                  preview: DraftPreview,
-                  fields: fieldsOverride,
-                  fieldTypes: {
-                    ...translatedPuckFieldOverrides,
-                    ...YextPuckFieldOverrides,
-                  } as unknown as Overrides["fieldTypes"],
-                  componentOverlay: TransformedFieldTooltip,
-                  header: (): React.ReactElement => (
-                    <DraftToolbar
-                      name={section.name}
-                      error={error}
-                      saving={saving}
-                      sessionRef={sessionRef}
-                      onClose={onClose}
-                      onSave={saveChanges}
-                    />
-                  ),
-                }}
-              />
+              <LayoutGenerationChatContext.Provider
+                value={environment ? chat.canvas : null}
+              >
+                <LayoutGenerationChatUiProvider
+                  chat={environment ? chat : null}
+                  disabled={!chat.ready || saving}
+                >
+                  <Puck<Config>
+                    config={draftConfig}
+                    data={data}
+                    ui={{
+                      itemSelector: { zone: rootZone, index: 0 },
+                      plugin: { current: "blocks" },
+                      viewports,
+                    }}
+                    metadata={metadata}
+                    fieldTransforms={fieldTransforms}
+                    iframe={iframe}
+                    dnd={{ enableDragHandle: true, disableOutlineDrag: true }}
+                    plugins={environment ? assistantPlugins : undefined}
+                    overrides={{
+                      puck: DraftOverride,
+                      iframe: loadMapboxIntoIframe,
+                      preview: DraftPreview,
+                      fields: fieldsOverride,
+                      fieldTypes: {
+                        ...translatedPuckFieldOverrides,
+                        ...YextPuckFieldOverrides,
+                      } as unknown as Overrides["fieldTypes"],
+                      componentOverlay: TransformedFieldTooltip,
+                      header: (): React.ReactElement => (
+                        <DraftToolbar
+                          name={section.name}
+                          error={error}
+                          saving={saving}
+                          isStreaming={isStreaming}
+                          sessionRef={sessionRef}
+                          onClose={closeDraft}
+                          onSave={saveChanges}
+                        />
+                      ),
+                    }}
+                  />
+                </LayoutGenerationChatUiProvider>
+              </LayoutGenerationChatContext.Provider>
             </SavedSectionEditorContext.Provider>
           ) : (
             <div className="puck-header ve-flex ve-items-center ve-gap-3">
@@ -319,7 +408,7 @@ export function SavedSectionEditSession({
               <Button
                 variant="ghost"
                 aria-label={pt("cancel", "Cancel")}
-                onClick={onClose}
+                onClick={closeDraft}
               >
                 <X size={16} aria-hidden="true" />
               </Button>
@@ -335,6 +424,7 @@ function DraftToolbar({
   name,
   error,
   saving,
+  isStreaming,
   sessionRef,
   onClose,
   onSave,
@@ -342,6 +432,7 @@ function DraftToolbar({
   name: string;
   error: string;
   saving: boolean;
+  isStreaming: boolean;
   sessionRef: EditSessionProps["sessionRef"];
   onClose: () => void;
   onSave: () => Promise<void>;
@@ -363,7 +454,7 @@ function DraftToolbar({
         <Button
           variant="ghost"
           aria-label={pt("undo", "Undo")}
-          disabled={saving || !hasPast}
+          disabled={saving || isStreaming || !hasPast}
           onClick={(): void => getPuck().history.back()}
         >
           <RotateCcw size={16} aria-hidden="true" />
@@ -371,7 +462,7 @@ function DraftToolbar({
         <Button
           variant="ghost"
           aria-label={pt("redo", "Redo")}
-          disabled={saving || !hasFuture}
+          disabled={saving || isStreaming || !hasFuture}
           onClick={(): void => getPuck().history.forward()}
         >
           <RotateCw size={16} aria-hidden="true" />
@@ -379,13 +470,14 @@ function DraftToolbar({
         <Button
           variant="ghost"
           aria-label={pt("cancel", "Cancel")}
+          data-saved-section-cancel=""
           disabled={saving}
           onClick={onClose}
         >
           <X size={16} aria-hidden="true" />
         </Button>
         <Button
-          disabled={saving || dragging}
+          disabled={saving || dragging || isStreaming}
           onClick={(): void => {
             void onSave();
           }}

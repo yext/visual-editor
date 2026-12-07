@@ -460,6 +460,7 @@
     "restartNotice": "Yeniden başlatma, önceki denemenin yerini alacaktır.",
     "retryDraftSave": "Taslak kaydetmeyi yeniden dene",
     "retryingPlan": "Plan yeniden deneniyor…",
+    "savedSectionScope": "Asistan bu bölümü ve alt öğelerini düzenleyebilir. Bölüm kökünü ve sayfa temasını yerinde tutun.",
     "sectionAdded": "Bu bölüm eklendi.",
     "sectionChanges": "Bölüm değişiklikleri: {{outcomes}}.",
     "sectionKept": "Bu bölümü tuttum.",

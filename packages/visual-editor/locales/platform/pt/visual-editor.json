@@ -467,6 +467,7 @@
     "restartNotice": "A reinicialização substituirá a tentativa anterior.",
     "retryDraftSave": "Tentar salvar novamente o rascunho",
     "retryingPlan": "Tentando novamente o plano…",
+    "savedSectionScope": "O assistente pode editar esta seção e seus filhos. Mantenha a raiz da seção e o tema da página no lugar.",
     "sectionAdded": "Adicionada esta seção.",
     "sectionChanges": "Mudanças de seção: {{outcomes}}.",
     "sectionKept": "Mantive esta seção.",

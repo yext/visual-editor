@@ -464,6 +464,7 @@
     "restartNotice": "Restartēšana aizstās iepriekšējo mēģinājumu.",
     "retryDraftSave": "Mēģiniet vēlreiz saglabāt melnrakstu",
     "retryingPlan": "Atkārtoti mēģina plānu…",
+    "savedSectionScope": "Asistents var rediģēt šo sadaļu un tās atvasinājumus. Saglabājiet sadaļas sakni un lapas motīvu vietā.",
     "sectionAdded": "Pievienota šī sadaļa.",
     "sectionChanges": "Sadaļas izmaiņas: {{outcomes}}.",
     "sectionKept": "Saglabāja šo sadaļu.",

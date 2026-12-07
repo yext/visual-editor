@@ -460,6 +460,7 @@
     "restartNotice": "Genstart erstatter det forrige forsøg.",
     "retryDraftSave": "Prøv at gemme kladde igen",
     "retryingPlan": "Prøver planen igen...",
+    "savedSectionScope": "Assistenten kan redigere denne sektion og dens børn. Hold sektionsroden og sidetemaet på plads.",
     "sectionAdded": "Tilføjet dette afsnit.",
     "sectionChanges": "Sektionsændringer: {{outcomes}}.",
     "sectionKept": "Beholdt dette afsnit.",

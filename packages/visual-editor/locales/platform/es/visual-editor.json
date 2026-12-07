@@ -467,6 +467,7 @@
     "restartNotice": "El reinicio reemplazará el intento anterior.",
     "retryDraftSave": "Reintentar guardar borrador",
     "retryingPlan": "Reintentando plan...",
+    "savedSectionScope": "El asistente puede editar esta sección y sus hijos. Mantenga la raíz de la sección y el tema de la página en su lugar.",
     "sectionAdded": "Se agregó esta sección.",
     "sectionChanges": "Cambios de sección: {{outcomes}}.",
     "sectionKept": "Mantuvo esta sección.",

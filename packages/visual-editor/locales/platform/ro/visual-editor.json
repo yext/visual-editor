@@ -467,6 +467,7 @@
     "restartNotice": "Repornirea va înlocui încercarea anterioară.",
     "retryDraftSave": "Reîncercați salvarea nefinalizată",
     "retryingPlan": "Se reîncercă planul...",
+    "savedSectionScope": "Asistentul poate edita această secțiune și copiii ei. Păstrați rădăcina secțiunii și tema paginii pe loc.",
     "sectionAdded": "A fost adăugată această secțiune.",
     "sectionChanges": "Modificări ale secțiunii: {{outcomes}}.",
     "sectionKept": "A păstrat această secțiune.",

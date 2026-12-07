@@ -27,7 +27,7 @@ type SavedSectionDestination = {
   startIndex: number;
   endIndex: number;
   role?: "header" | "footer";
-  occupied?: boolean;
+  occupiedIndex?: number;
 };
 
 const rootZone = "root:default-zone";
@@ -47,7 +47,7 @@ const excludedTypes = new Set([
   "CustomCodeSection",
 ]);
 
-/** Find the owners of fixed slots and the children that cannot move on their own. */
+/** Find fixed saved sections and generated landmarks, and protect their children. */
 export function getSavedSectionStructure(
   data: Data,
   config: Config
@@ -57,7 +57,20 @@ export function getSavedSectionStructure(
     return cached;
   }
 
-  const rootIds: string[] = [];
+  const rootProps = data.root.props;
+  const brandLayout =
+    rootProps &&
+    "brandLayoutRunId" in rootProps &&
+    typeof rootProps.brandLayoutRunId === "string";
+  const rootIds = new Set(
+    data.content
+      .filter(
+        (item): boolean =>
+          !!getSavedSectionRole(item) &&
+          (brandLayout || !!item.props.generatedSectionName)
+      )
+      .map(({ props }) => props.id)
+  );
   const parentIdToChildIds = new Map<string, string[]>();
   walkTree(data, config, (items, { parentId }): void => {
     const childIds = parentIdToChildIds.get(parentId) ?? [];
@@ -68,14 +81,16 @@ export function getSavedSectionStructure(
         typeof props.savedSectionName === "string" &&
         props.savedSectionName
       ) {
-        rootIds.push(props.id);
+        rootIds.add(props.id);
       }
     }
     parentIdToChildIds.set(parentId, childIds);
   });
 
   const descendantIds = new Set<string>();
-  const remaining = rootIds.flatMap((id) => parentIdToChildIds.get(id) ?? []);
+  const remaining = [...rootIds].flatMap(
+    (id) => parentIdToChildIds.get(id) ?? []
+  );
   for (const id of remaining) {
     if (!descendantIds.has(id)) {
       descendantIds.add(id);
@@ -118,13 +133,16 @@ export function getSavedSectionDestination(
   const role = component && getSavedSectionRole(component);
   if (role) {
     const index = role === "header" ? 0 : data.content.length;
+    const occupiedIndex = data.content.findIndex(
+      (item) => getSavedSectionRole(item) === role
+    );
     return {
       zone: rootZone,
       items: data.content,
       startIndex: index,
       endIndex: index,
       role,
-      occupied: data.content.some((item) => getSavedSectionRole(item) === role),
+      occupiedIndex: occupiedIndex === -1 ? undefined : occupiedIndex,
     };
   }
 
@@ -384,7 +402,7 @@ export function prepareSavedSectionInsert(
 ): { data: Data; copy: ComponentData; resolved: Promise<ComponentData> } {
   if (
     !Number.isInteger(index) ||
-    destination.occupied ||
+    destination.occupiedIndex !== undefined ||
     index < destination.startIndex ||
     index > destination.endIndex ||
     !isSavedSectionCompatible(component, config, destination)

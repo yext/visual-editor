@@ -14,6 +14,8 @@ import {
   SavedSectionsContext,
   SavedSectionsProvider,
 } from "../../local-editor/savedSectionsStorage.tsx";
+import { LocalGenerationEnvironmentContext } from "../layoutGeneration/chat/contexts.tsx";
+import { testGenerationEnvironment } from "../layoutGeneration/testing/executorFixtures.ts";
 import { SavedSectionEditor } from "./SavedSectionEditor.tsx";
 import { withSavedSectionDrawers } from "./savedSectionDrawerConfig.ts";
 
@@ -141,9 +143,20 @@ it.each([
     window.localStorage.setItem(storageKey, JSON.stringify(section));
     try {
       const { container } = render(
-        <SavedSectionsProvider routePath="/test-edit">
-          <Page />
-        </SavedSectionsProvider>
+        <LocalGenerationEnvironmentContext.Provider
+          value={
+            type === "Box"
+              ? {
+                  environment: testGenerationEnvironment("/test-edit", config),
+                  layoutId: "local",
+                }
+              : null
+          }
+        >
+          <SavedSectionsProvider routePath="/test-edit">
+            <Page />
+          </SavedSectionsProvider>
+        </LocalGenerationEnvironmentContext.Provider>
       );
       // jsdom does not apply Puck's layered stylesheet.
       container.querySelector<HTMLElement>(".Puck")!.style.visibility =
@@ -162,6 +175,13 @@ it.each([
       let dialog = await screen.findByRole("dialog", { name: `Edit ${name}` });
       let [input] = await within(dialog).findAllByDisplayValue("Lunch");
       dialog.querySelector<HTMLElement>(".Puck")!.style.visibility = "visible";
+      expect(
+        Boolean(
+          within(within(dialog).getByRole("navigation")).queryByText(
+            "Layout Assistant"
+          )
+        )
+      ).toBe(type === "Box");
       expect(
         getDraft().appState.data.content.map(({ props }) => props.id)
       ).toEqual(["catalog"]);

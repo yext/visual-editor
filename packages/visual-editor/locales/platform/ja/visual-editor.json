@@ -460,6 +460,7 @@
     "restartNotice": "再起動すると、前回の試行が置き換えられます。",
     "retryDraftSave": "ドラフト保存を再試行します",
     "retryingPlan": "計画を再試行しています…",
+    "savedSectionScope": "アシスタントはこのセクションとその子を編集できます。セクションのルートとページのテーマはそのままにしておきます。",
     "sectionAdded": "このセクションを追加しました。",
     "sectionChanges": "セクションの変更: {{outcomes}}。",
     "sectionKept": "このセクションはそのままにしておきます。",

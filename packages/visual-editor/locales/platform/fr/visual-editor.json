@@ -467,6 +467,7 @@
     "restartNotice": "Le redémarrage remplacera la tentative précédente.",
     "retryDraftSave": "Réessayez d'enregistrer le brouillon",
     "retryingPlan": "Plan de nouvelle tentative…",
+    "savedSectionScope": "L'assistant peut éditer cette section et ses enfants. Gardez la racine de la section et le thème de la page en place.",
     "sectionAdded": "Ajout de cette section.",
     "sectionChanges": "Modifications de section : {{outcomes}}.",
     "sectionKept": "J'ai conservé cette section.",

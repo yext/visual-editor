@@ -460,6 +460,7 @@
     "restartNotice": "Taaskäivitamine asendab eelmise katse.",
     "retryDraftSave": "Proovige mustandi salvestamist uuesti",
     "retryingPlan": "Plaani uuesti proovimine…",
+    "savedSectionScope": "Assistent saab seda jaotist ja selle lapsi muuta. Hoidke jaotise juur ja lehe teema paigas.",
     "sectionAdded": "Lisas selle jaotise.",
     "sectionChanges": "Jaotise muudatused: {{outcomes}}.",
     "sectionKept": "Jäi selle osa alles.",

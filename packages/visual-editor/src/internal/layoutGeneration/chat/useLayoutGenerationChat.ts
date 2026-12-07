@@ -1,4 +1,5 @@
 import { pt } from "../../../utils/i18n/platform.ts";
+import type { ComponentData } from "@puckeditor/core";
 import React from "react";
 import type { IntentGenerationResult } from "../workflows/intentPageGeneration/IntentPageGenerationWorkflow.ts";
 import { runEdits } from "../workflows/edits/runEdits.ts";
@@ -41,14 +42,17 @@ type ChatMessage = {
 export const useLayoutGenerationChat = (
   environment: GenerationEnvironment | null,
   layoutId: string,
-  scopeKey = layoutId
+  scopeKey = layoutId,
+  savedSection?: ComponentData
 ) => {
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
   const [isStreaming, setIsStreaming] = React.useState(false);
   const [isGeneratingPage, setIsGeneratingPage] = React.useState(false);
   const [isPlanningIntentPage, setIsPlanningIntentPage] = React.useState(false);
   const [error, setError] = React.useState<Error | null>(null);
-  const [canvas] = React.useState(() => new LayoutGenerationChatCanvas());
+  const [canvas] = React.useState(
+    () => new LayoutGenerationChatCanvas(savedSection)
+  );
   canvas.catalog = environment?.catalog;
 
   const ready = React.useSyncExternalStore(
@@ -146,6 +150,7 @@ export const useLayoutGenerationChat = (
   ): Promise<IntentGenerationResult> => {
     if (
       !environment ||
+      (savedSection && mode !== "chat") ||
       !prompt.trim() ||
       activeRequest.current ||
       !canvas.ready
@@ -156,11 +161,13 @@ export const useLayoutGenerationChat = (
     const isIntent = mode !== "chat";
     // Intent continuations are typed in the composer. The initial intent is automatic.
     const selectedComponentId =
-      mode === "intent" ? null : canvas.chatSelectedComponentId;
+      mode === "intent"
+        ? null
+        : (canvas.chatSelectedComponentId ?? savedSection?.props.id ?? null);
     const editorSelectionLabel = selectedComponentId
       ? canvas.selectedComponentLabel
       : null;
-    let updatingFullPage = fullPageUpdatePending.current;
+    let updatingFullPage = !savedSection && fullPageUpdatePending.current;
     fullPageUpdatePending.current = false;
     const correlationId = crypto.randomUUID();
     diagnostics.current = {
@@ -432,11 +439,13 @@ export const useLayoutGenerationChat = (
       );
     try {
       const currentData = canvas.begin();
-      const blank = isBlankGenerationPage(currentData);
       if (isIntent) {
         updatingFullPage = true;
       }
-      const fresh = !updatingFullPage && blank;
+      const fresh =
+        !savedSection &&
+        !updatingFullPage &&
+        isBlankGenerationPage(currentData);
       setIsGeneratingPage(fresh || updatingFullPage);
       const sectionLabels = fresh ? {} : canvas.sectionLabels;
       if (updatingFullPage) {
@@ -470,7 +479,17 @@ export const useLayoutGenerationChat = (
       const turn = {
         layoutId,
         currentData,
-        messages: requestMessages,
+        messages: savedSection
+          ? [
+              ...requestMessages.slice(0, -1),
+              {
+                ...user,
+                content:
+                  "Edit only the saved section in this draft. Edit its fields or add, remove, or reorder children in allowed slots. Keep the section root, its type and placement role, and the page theme. For requests outside this scope, explain the limit without planning those changes.\n\n" +
+                  user.content,
+              },
+            ]
+          : requestMessages,
         signal: controller.signal,
         active,
         request,

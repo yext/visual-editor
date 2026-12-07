@@ -460,6 +460,7 @@
     "restartNotice": "Durch einen Neustart wird der vorherige Versuch ersetzt.",
     "retryDraftSave": "Versuchen Sie erneut, den Entwurf zu speichern",
     "retryingPlan": "Plan erneut versuchen…",
+    "savedSectionScope": "Der Assistent kann diesen Abschnitt und seine untergeordneten Abschnitte bearbeiten. Behalten Sie den Abschnittsstamm und das Seitenthema bei.",
     "sectionAdded": "Dieser Abschnitt wurde hinzugefügt.",
     "sectionChanges": "Abschnittsänderungen: {{outcomes}}.",
     "sectionKept": "Habe diesen Abschnitt beibehalten.",

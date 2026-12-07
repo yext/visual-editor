@@ -474,6 +474,7 @@
     "restartNotice": "Paleidimas iš naujo pakeis ankstesnį bandymą.",
     "retryDraftSave": "Bandykite dar kartą išsaugoti juodraštį",
     "retryingPlan": "Planas bandomas dar kartą…",
+    "savedSectionScope": "Padėjėjas gali redaguoti šią skiltį ir jos vaikus. Laikykite skyriaus šaknį ir puslapio temą vietoje.",
     "sectionAdded": "Pridėjo šią skiltį.",
     "sectionChanges": "Skyriaus pakeitimai: {{outcomes}}.",
     "sectionKept": "Išlaikė šį skyrių.",

@@ -460,6 +460,7 @@
     "restartNotice": "Restarting will replace the previous attempt.",
     "retryDraftSave": "Retry draft save",
     "retryingPlan": "Retrying plan…",
+    "savedSectionScope": "The assistant can edit this section and its children. Keep the section root and page theme in place.",
     "sectionAdded": "Added this section.",
     "sectionChanges": "Section changes: {{outcomes}}.",
     "sectionKept": "Kept this section.",
