@@ -560,7 +560,7 @@
   "savedSectionName": "欄位名稱",
   "savedSectionNameRequired": "輸入部分名稱。",
   "savedSections": "保存的部分",
-  "savedSectionUnavailable": "此部分在此佈局中不可用。",
+  "savedSectionUnavailable": "此部分目前無法使用。",
   "schemaMarkup": "模式標記",
   "schemaMode": "結構描述模式",
   "search": "搜尋",

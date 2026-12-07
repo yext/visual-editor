@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 const id = z.string().trim().min(1);
+const component = z.strictObject({
+  type: id,
+  props: z.record(z.string(), z.any()),
+});
 export const fullPageUpdateAnchorSchema = z.union([
   z.strictObject({ position: z.enum(["start", "end"]) }),
   z.strictObject({ position: z.enum(["before", "after"]), componentId: id }),
@@ -15,6 +19,12 @@ export const fullPageUpdateStepSchema = z.union([
   z.strictObject({ kind: z.literal("keep"), sectionId: id }),
   z.strictObject({ kind: z.literal("remove"), sectionId: id }),
   z.strictObject({
+    kind: z.literal("update"),
+    sectionId: id,
+    section: component,
+    componentIds: z.array(id),
+  }),
+  z.strictObject({
     kind: z.literal("reorder"),
     sectionId: id,
     anchor: fullPageUpdateAnchorSchema,
@@ -22,17 +32,13 @@ export const fullPageUpdateStepSchema = z.union([
   z.strictObject({
     kind: z.literal("replace"),
     sectionId: id,
-    sections: z
-      .array(z.strictObject({ type: id, props: z.record(z.string(), z.any()) }))
-      .min(1),
+    sections: z.array(component).min(1),
   }),
   z.strictObject({
     kind: z.literal("insert"),
     collection: fullPageUpdateCollectionSchema,
     anchor: fullPageUpdateAnchorSchema,
-    sections: z
-      .array(z.strictObject({ type: id, props: z.record(z.string(), z.any()) }))
-      .min(1),
+    sections: z.array(component).min(1),
   }),
 ]);
 export type FullPageUpdateStep = z.infer<typeof fullPageUpdateStepSchema>;

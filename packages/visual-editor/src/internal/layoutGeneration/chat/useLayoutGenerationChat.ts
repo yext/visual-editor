@@ -1,3 +1,6 @@
+import type { Config } from "@puckeditor/core";
+import type { SavedSection } from "../../components/savedSectionData.ts";
+import { getCompatibleSavedSections } from "../workflows/savedSectionPageSchema.ts";
 import { pt } from "../../../utils/i18n/platform.ts";
 import React from "react";
 import type { IntentGenerationResult } from "../workflows/intentPageGeneration/IntentPageGenerationWorkflow.ts";
@@ -41,9 +44,19 @@ type ChatMessage = {
 export const useLayoutGenerationChat = (
   environment: GenerationEnvironment | null,
   layoutId: string,
-  scopeKey = layoutId
+  scopeKey = layoutId,
+  savedSectionSource?: {
+    config: Config;
+    scopeKey: string;
+    freeze: () => { sections: readonly SavedSection[]; release: () => void };
+  }
 ) => {
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
+  const [isAwaitingPageClarification, setAwaitingPageClarification] =
+    React.useState(false);
+  const savedSectionRequest = React.useRef<ReturnType<
+    NonNullable<typeof savedSectionSource>["freeze"]
+  > | null>(null);
   const [isStreaming, setIsStreaming] = React.useState(false);
   const [isGeneratingPage, setIsGeneratingPage] = React.useState(false);
   const [isPlanningIntentPage, setIsPlanningIntentPage] = React.useState(false);
@@ -98,7 +111,14 @@ export const useLayoutGenerationChat = (
     environment?.diagnostics.report("error", details);
   };
 
+  const releaseSavedSections = React.useCallback(() => {
+    savedSectionRequest.current?.release();
+    savedSectionRequest.current = null;
+    setAwaitingPageClarification(false);
+  }, []);
+
   const cancel = React.useCallback(() => {
+    releaseSavedSections();
     fullPageUpdatePending.current = false;
     activeRequest.current?.abort();
     canvas.finish();
@@ -112,7 +132,7 @@ export const useLayoutGenerationChat = (
     setIsStreaming(false);
     setIsGeneratingPage(false);
     setIsPlanningIntentPage(false);
-  }, [canvas]);
+  }, [canvas, releaseSavedSections]);
   canvas.onError = (cause) => {
     cancel();
     reportError(cause);
@@ -139,6 +159,16 @@ export const useLayoutGenerationChat = (
     clear,
     cancel,
   ]);
+
+  const savedSectionScope = savedSectionSource?.scopeKey;
+  React.useLayoutEffect(
+    () => () => {
+      if (savedSectionRequest.current) {
+        cancel();
+      }
+    },
+    [savedSectionScope, cancel]
+  );
 
   const run = async (
     prompt: string,
@@ -387,6 +417,8 @@ export const useLayoutGenerationChat = (
     setIsPlanningIntentPage(isIntent);
     setError(null);
 
+    let requestEnvironment = environment;
+    let awaitingPageClarification = false;
     const request: GenerationRequestExecutor = (
       body,
       signal = controller.signal,
@@ -401,7 +433,7 @@ export const useLayoutGenerationChat = (
             body.mode === "fullPageUpdate")
           ? { ...body, selectedComponentId }
           : body,
-        environment,
+        requestEnvironment,
         signal,
         correlationId,
         onCreationContent,
@@ -437,7 +469,31 @@ export const useLayoutGenerationChat = (
         updatingFullPage = true;
       }
       const fresh = !updatingFullPage && blank;
+      if (savedSectionRequest.current && !fresh && !updatingFullPage) {
+        complete(
+          "The page changed while generation was waiting for a reply. Start a new request."
+        );
+        return false;
+      }
       setIsGeneratingPage(fresh || updatingFullPage);
+      if (savedSectionSource && (fresh || updatingFullPage)) {
+        savedSectionRequest.current ??= savedSectionSource.freeze();
+        const savedSections = {
+          config: savedSectionSource.config,
+          sections: savedSectionRequest.current.sections,
+          brandLayoutRunId: canvas.brandLayoutRunId,
+        };
+        requestEnvironment = { ...environment, savedSections };
+        if (
+          fresh &&
+          !getCompatibleSavedSections(savedSections, currentData).length
+        ) {
+          complete(
+            "There are no compatible saved Sections. Save a Section before generating this page."
+          );
+          return true;
+        }
+      }
       const sectionLabels = fresh ? {} : canvas.sectionLabels;
       if (updatingFullPage) {
         for (const [sectionId, label] of Object.entries(sectionLabels)) {
@@ -502,7 +558,11 @@ export const useLayoutGenerationChat = (
                     "New section · {{label}}",
                     {
                       label: step.sections
-                        .map((section) => canvas.componentLabel(section.type))
+                        .map(
+                          (section) =>
+                            section.props.savedSectionName ??
+                            canvas.componentLabel(section.type)
+                        )
                         .join(", "),
                     }
                   )
@@ -519,6 +579,10 @@ export const useLayoutGenerationChat = (
               reorder: pt(
                 "layoutGenerationChat.sectionMoved",
                 "Moved this section."
+              ),
+              update: pt(
+                "layoutGenerationChat.sectionUpdated",
+                "Updated this section."
               ),
               replace: pt(
                 "layoutGenerationChat.sectionUpdated",
@@ -566,6 +630,8 @@ export const useLayoutGenerationChat = (
         });
         if (result && active()) {
           fullPageUpdatePending.current = result.clarification;
+          awaitingPageClarification =
+            result.clarification && !!savedSectionRequest.current;
           complete(
             result.text,
             result.clarification ? [] : finishFullPageUpdateProgress("skipped")
@@ -576,6 +642,7 @@ export const useLayoutGenerationChat = (
         const result = await runFullGeneration({
           ...turn,
           canvas,
+          useSavedSections: !!requestEnvironment.savedSections,
           onProgress: (event) => {
             switch (event.phase) {
               case "preparing":
@@ -630,6 +697,8 @@ export const useLayoutGenerationChat = (
           },
         });
         if (result && active()) {
+          awaitingPageClarification =
+            result.clarification && !!savedSectionRequest.current;
           complete(result.text);
           return result.clarification ? "clarification" : createdSections > 0;
         }
@@ -759,6 +828,11 @@ export const useLayoutGenerationChat = (
         canvas.finish();
         activeRequest.current = null;
         finalizeCancelled.current = null;
+        if (awaitingPageClarification) {
+          setAwaitingPageClarification(true);
+        } else {
+          releaseSavedSections();
+        }
         setIsStreaming(false);
         setIsGeneratingPage(false);
         setIsPlanningIntentPage(false);
@@ -771,8 +845,14 @@ export const useLayoutGenerationChat = (
     isStreaming,
     isGeneratingPage,
     isPlanningIntentPage,
+    isAwaitingPageClarification,
     send: async (prompt: string) => {
-      await run(prompt, "chat");
+      await run(
+        prompt,
+        fullPageUpdatePending.current && savedSectionRequest.current
+          ? "intent-continuation"
+          : "chat"
+      );
     },
     clear,
     generateIntent: (prompt: string, continuation = false) =>

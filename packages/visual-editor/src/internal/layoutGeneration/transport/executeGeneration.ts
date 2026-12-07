@@ -138,6 +138,26 @@ const utf8Bytes = (text: string): number =>
 
 const jsonBytes = (value: unknown): number => utf8Bytes(JSON.stringify(value));
 
+const savedSectionInstructions = (intent: boolean) =>
+  [
+    "Work with the saved Sections in the request context. Use their template IDs to insert complete copies. Preserve component structure, styling, and manually authored item order.",
+    "Use each Section's own editable field IDs and emit at most one assignment per field. For a binding field, use the zero-based index in bindingOptions. A null entry switches to manual content. Edit constantValue to author literal content. Fields marked plainText accept plain prose and preserve the rich text component. For ordinary bound text and assets, a literal edit switches to manual content unless the same edit explicitly sets a binding. Clear a text binding only if you also supply the intended literal copy. When repurposing an FAQ, use componentPath to match each question with its answer, and rewrite both. Replace template placeholders with useful copy or leave the field empty. Use the entity sample and existing links as source material. Never invent business facts or destinations.",
+    ...(intent
+      ? [
+          "Build the page for the visitor intent expressed in the latest request. Before emitting steps, write coverage for every distinct requirement, named option, constraint, deadline, and requested visitor action. State the concrete section and content that will deliver each need, or mark it missing and explain what is needed. Ask one focused clarification when you cannot produce a useful draft without it.",
+          "Build a substantial intent-specific body. Think through the visitor's decisions from first arriving to taking action. Cover practical questions such as why this option suits them, how alternatives compare, which constraints matter, and what to do next when relevant to the request. Use the supported facts to write informative, distinct copy for each major topic.",
+          "Use multiple intent-specific Sections when the request has several substantial topics. Add or repurpose compatible saved Sections for distinct jobs such as introducing the offer, explaining or comparing options, answering practical questions, and helping the visitor act. Reuse a suitable Section for different content if it helps. A single paragraph that mentions every requested item is an incomplete treatment when the saved structure supports clearer sections or separate items.",
+          "Put the intent-specific answer and its primary action early. Give each requested option its own scannable treatment with a name and practical explanatory copy. For a card, populate its description as well as its title. If the card has no editable description, use another compatible Section or supply the explanation in a companion Section. Ground every detail in the available source material.",
+          "Rewrite generic headings, descriptions, and calls to action in Sections repurposed for this intent. Choose a relevant known destination for the primary action. Give buttons grouped together distinct destinations or just one primary action. On an ordinary link Button in the standard library, clear its link to hide it on the published page while preserving the saved structure. Choose a different saved Section if surplus actions would compete with the goal.",
+          "Evaluate the page as a whole, including the shell. Give each retained body section a distinct job. Use repeatedContent to find exact copy and links repeated across body sections, then check for equivalent information phrased differently. Consolidate duplicated copy, facts, and calls to action across substantive body Sections. A location label in the navigation breadcrumb serves a separate purpose. Reuse a primary action only where repeating it gives visitors a useful next step. Remove optional default sections that add no task-specific value, even when they already exist. Preserve essential location and navigation context, and prioritize the intent-specific body content over utility content. Replace a section when its fixed structure leaves too much irrelevant or repetitive content.",
+          "Before returning the page, check the actual steps against coverage. Confirm each promised detail appears in a visible field, each new option explains something distinct, and each retained Section serves the request. Address any gaps you can fill with the available Sections and facts. Report remaining gaps in the final text. Use body section IDs for operations and anchors. Each editable Section permits one update. An empty library still allows keep, remove, and reorder.",
+        ]
+      : [
+          "Create the page from saved Sections in the order they should appear. Give each section a distinct purpose and consolidate repeated copy. Ask a focused clarification if information essential to the request is missing.",
+        ]),
+    "Write the response in the user's language.",
+  ].join("\n\n");
+
 const GENERATION_MODES = {
   fullPageUpdate: {
     schemaName: "puck_full_page_update",
@@ -182,6 +202,7 @@ export const executeGeneration = async (
   {
     model,
     catalog,
+    savedSections,
     locales,
     entity,
     prompts,
@@ -283,10 +304,28 @@ export const executeGeneration = async (
     });
   }
 
+  const useSavedSections =
+    !!savedSections && (mode === "create" || mode === "fullPageUpdate");
+  const modelEntityFields = entity
+    ? {
+        ...entity.fields,
+        fields: entity.fields.fields.filter(
+          (field) =>
+            !DEFAULT_DISALLOWED_ENTITY_FIELDS.includes(field.name) &&
+            !ENTITY_FIELDS_EXCLUDED_FROM_MODEL.includes(field.name)
+        ),
+      }
+    : undefined;
   let compiled: CompiledGenerationRequest;
   const compileStartedAt = Date.now();
   try {
-    compiled = compileGenerationRequest(validated, catalog, locales);
+    compiled = compileGenerationRequest(
+      validated,
+      catalog,
+      locales,
+      savedSections,
+      modelEntityFields
+    );
     log("[layout generation] Schema compiled", {
       correlationId,
       mode,
@@ -335,8 +374,9 @@ export const executeGeneration = async (
       );
     }
     phase = "build-prompt";
-    const instructions =
-      mode === "prepare"
+    const instructions = useSavedSections
+      ? savedSectionInstructions(mode === "fullPageUpdate")
+      : mode === "prepare"
         ? prompts.prompts.prepare
         : mode === "plan"
           ? prompts.prompts.plan
@@ -356,23 +396,12 @@ export const executeGeneration = async (
     const schemaStats = summarizeSchema(compiled.jsonSchema, jsonBytes);
     phase = "build-request";
     const recommendedSectionIds =
-      mode === "create" || mode === "fullPageUpdate"
+      !useSavedSections && (mode === "create" || mode === "fullPageUpdate")
         ? recommendedGenerationSectionIds(
             catalog,
             compiled.availableComponentNames
           )
         : [];
-    // Apply picker exclusions and remove runtime data without changing editor metadata.
-    const modelEntityFields = entity
-      ? {
-          ...entity.fields,
-          fields: entity.fields.fields.filter(
-            (field) =>
-              !DEFAULT_DISALLOWED_ENTITY_FIELDS.includes(field.name) &&
-              !ENTITY_FIELDS_EXCLUDED_FROM_MODEL.includes(field.name)
-          ),
-        }
-      : undefined;
     // Use the editor's source and mapping options without filtering on one sample's values.
     const listSources: Record<string, unknown> = {};
     if (entity && modelEntityFields) {

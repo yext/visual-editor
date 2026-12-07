@@ -15,7 +15,10 @@ import { LocalEditorControls } from "./LocalEditorControls.tsx";
 import { LocalEditorNotice } from "./LocalEditorNotice.tsx";
 import { LocalEditorPreview } from "./LocalEditorPreview.tsx";
 import { installLocalEditorLocatorMocks } from "./locatorMocks.ts";
-import { SavedSectionsProvider } from "./savedSectionsStorage.tsx";
+import {
+  SavedSectionsContext,
+  useSavedSections,
+} from "./savedSectionsStorage.tsx";
 import {
   buildEditorLocalDevOptions,
   buildLocalEditorDocumentRequestPath,
@@ -208,7 +211,31 @@ export const LocalEditorShell = ({
     !!chatEnabled,
     generationEntity
   );
-  const chat = useLayoutGenerationChat(generationEnvironment, selectedLayoutId);
+  const activeConfig = componentRegistry[selectedLayoutId];
+  const savedSections = useSavedSections({
+    routePath,
+    config: activeConfig,
+    defaultLayout:
+      selectedMode === "layout"
+        ? selectedLayoutDefaults?.defaultLayoutData
+        : undefined,
+  });
+  const chat = useLayoutGenerationChat(
+    generationEnvironment,
+    selectedLayoutId,
+    selectedLayoutId,
+    activeConfig && {
+      config: activeConfig,
+      freeze: savedSections.freeze,
+      scopeKey: JSON.stringify([
+        routePath,
+        selectedLayoutId,
+        selectedLocale,
+        selectedEntity?.entityId,
+        selectedMode,
+      ]),
+    }
+  );
   React.useEffect(() => {
     if (selectedMode === "theme" || previewContext) {
       chat.cancel();
@@ -258,7 +285,6 @@ export const LocalEditorShell = ({
     selectedLayoutDefaults,
     selectedLayoutId,
   ]);
-  const activeConfig = componentRegistry[selectedLayoutId];
   const isLocatorDocument =
     (
       documentResponse?.document?.meta as
@@ -714,6 +740,7 @@ export const LocalEditorShell = ({
                 <LayoutGenerationChatUiProvider
                   key={selectedLayoutId}
                   chat={chatEnabled && selectedMode === "layout" ? chat : null}
+                  adaptPageToIntent
                   disabled={
                     isDocumentLoading ||
                     !streamDocument ||
@@ -722,16 +749,7 @@ export const LocalEditorShell = ({
                     !generationEnvironment
                   }
                 >
-                  <SavedSectionsProvider
-                    key={routePath}
-                    routePath={routePath}
-                    config={activeConfig}
-                    defaultLayout={
-                      selectedMode === "layout"
-                        ? selectedLayoutDefaults?.defaultLayoutData
-                        : undefined
-                    }
-                  >
+                  <SavedSectionsContext.Provider value={savedSections.value}>
                     <Editor
                       key={editorKey}
                       document={streamDocument}
@@ -743,7 +761,7 @@ export const LocalEditorShell = ({
                         sectionLibraryMigrationRegistry
                       }
                     />
-                  </SavedSectionsProvider>
+                  </SavedSectionsContext.Provider>
                 </LayoutGenerationChatUiProvider>
               </LayoutGenerationChatContext.Provider>
             </SectionLibraryVisualEditorProvider>

@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import {
   SavedSectionsContext,
   SavedSectionsProvider,
+  useSavedSections as useSavedSectionLibrary,
 } from "./savedSectionsStorage.tsx";
 
 const storagePrefix =
@@ -271,4 +272,35 @@ it("when a brand layout opens then eligible sections are saved once across page 
   expect(
     renderHook(useSavedSections, { wrapper: brand }).result.current.sections
   ).toEqual([records[1]]);
+});
+
+it("freezes local writes and buffers cross-tab updates until the request releases its snapshot", () => {
+  const { result } = renderHook(() =>
+    useSavedSectionLibrary({ routePath: "/local-editor" })
+  );
+  const component = { type: "Box", props: { id: "box" } };
+  act(() => result.current.value.saveSection("Original", component));
+  const original = result.current.value.sections[0];
+  let snapshot!: ReturnType<typeof result.current.freeze>;
+  act(() => {
+    snapshot = result.current.freeze();
+  });
+  const replacement = { id: "remote", name: "Replacement", component };
+  const key = `${storagePrefix}${replacement.id}`;
+  act(() => {
+    result.current.value.deleteSection(original.id);
+    result.current.value.saveSection("Blocked", component);
+    expect(
+      window.localStorage.getItem(`${storagePrefix}${original.id}`)
+    ).not.toBeNull();
+    window.localStorage.removeItem(`${storagePrefix}${original.id}`);
+    window.localStorage.setItem(key, JSON.stringify(replacement));
+    window.dispatchEvent(new StorageEvent("storage", { key }));
+  });
+  expect(result.current.value.frozen).toBe(true);
+  expect(result.current.value.sections).toEqual([original]);
+  expect(snapshot.sections).toEqual([original]);
+  act(() => snapshot.release());
+  expect(result.current.value.frozen).toBe(false);
+  expect(result.current.value.sections).toEqual([replacement]);
 });

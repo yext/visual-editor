@@ -560,7 +560,7 @@
   "savedSectionName": "Abschnittsname",
   "savedSectionNameRequired": "Geben Sie einen Abschnittsnamen ein.",
   "savedSections": "Gespeicherte Abschnitte",
-  "savedSectionUnavailable": "Dieser Abschnitt ist in diesem Layout nicht verfügbar.",
+  "savedSectionUnavailable": "Dieser Abschnitt ist derzeit nicht verfügbar.",
   "schemaMarkup": "Schema Markup",
   "schemaMode": "Schema-Modus",
   "search": "Suchen",

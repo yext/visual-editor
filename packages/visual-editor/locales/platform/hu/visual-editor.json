@@ -560,7 +560,7 @@
   "savedSectionName": "Szakasz neve",
   "savedSectionNameRequired": "Adja meg a szakasz nevét.",
   "savedSections": "Mentett szakaszok",
-  "savedSectionUnavailable": "Ez a szakasz nem érhető el ebben az elrendezésben.",
+  "savedSectionUnavailable": "Ez a szakasz jelenleg nem érhető el.",
   "schemaMarkup": "Séma jelölés",
   "schemaMode": "Sémamód",
   "search": "Keresés",

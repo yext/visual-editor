@@ -560,7 +560,7 @@
   "savedSectionName": "セクション名",
   "savedSectionNameRequired": "セクション名を入力します。",
   "savedSections": "保存されたセクション",
-  "savedSectionUnavailable": "このセクションはこのレイアウトでは使用できません。",
+  "savedSectionUnavailable": "このセクションは現在使用できません。",
   "schemaMarkup": "スキーママークアップ",
   "schemaMode": "スキーマモード",
   "search": "検索",

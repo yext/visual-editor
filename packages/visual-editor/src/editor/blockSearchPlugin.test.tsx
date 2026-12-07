@@ -404,7 +404,7 @@ it("when the Local Editor has saved sections then only those sections appear in 
     "disabled"
   );
   expect(
-    screen.getByText("This section is unavailable in this layout.")
+    screen.getByText("This section is currently unavailable.")
   ).toBeTruthy();
   const deleteAddress = screen.getByRole("button", {
     name: "Delete Café address",

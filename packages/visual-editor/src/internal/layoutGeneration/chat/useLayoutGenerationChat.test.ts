@@ -22,6 +22,8 @@ import {
   testGenerationEnvironment,
   type ExecutorReply,
 } from "../testing/executorFixtures.ts";
+import { executeGeneration } from "../transport/executeGeneration.ts";
+import { applyFullPageUpdateStep } from "../workflows/fullPageUpdate/applyFullPageUpdateStep.ts";
 import { useLayoutGenerationChat } from "./useLayoutGenerationChat.ts";
 
 vi.mock("../transport/executeGeneration.ts", () => ({
@@ -427,3 +429,104 @@ vi.mock(
     reportChatDiagnostic: vi.fn(),
   })
 );
+
+it("holds the local saved Section catalog through intent clarification and commits one edit", async () => {
+  const environment = testGenerationEnvironment("/local-intent", chatConfig);
+  const template = {
+    id: "saved",
+    name: "Saved heading",
+    component: { type: "Heading", props: { id: "template", text: "Saved" } },
+  };
+  const release = vi.fn();
+  const freeze = vi.fn(() => ({ sections: [template], release }));
+  const { result } = renderHook(() =>
+    useLayoutGenerationChat(environment, "layout", "layout", {
+      config: chatConfig,
+      scopeKey: "scope",
+      freeze,
+    })
+  );
+  let data = layout();
+  const commit = vi.fn((next: Data) => {
+    data = next;
+  });
+  act(() => {
+    result.current.canvas.attach({
+      read: () => data,
+      resolve: async (candidate) => candidate,
+      preview: (next) => {
+        data = next;
+      },
+      validate: () => {},
+      commit,
+      materializeFullPageUpdate: (baseline, step) =>
+        applyFullPageUpdateStep(environment.catalog, baseline, step),
+      preserveSectionResolution: (resolved) => resolved,
+    });
+  });
+  const execute = vi.mocked(executeGeneration);
+  execute.mockReset();
+  execute
+    .mockResolvedValueOnce({
+      type: "fullPageUpdated",
+      text: "",
+      result: {
+        action: "clarification",
+        question: "What should the headline say?",
+      },
+    })
+    .mockResolvedValueOnce({
+      type: "fullPageUpdated",
+      text: "Added the heading.",
+      result: {
+        action: "fullPageUpdate",
+        steps: [
+          {
+            kind: "insert",
+            collection: { ownerId: "main", slotPath: "/content" },
+            anchor: { position: "end" },
+            sections: [
+              {
+                type: "Heading",
+                props: {
+                  id: "copy",
+                  text: "Welcome",
+                  savedSectionId: template.id,
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+  await act(async () => {
+    await result.current.generateIntent("Create a welcome page");
+  });
+  expect(result.current.isAwaitingPageClarification).toBe(true);
+  expect(release).not.toHaveBeenCalled();
+  expect(commit).not.toHaveBeenCalled();
+  await act(async () => {
+    await result.current.send("Welcome");
+  });
+  expect(freeze).toHaveBeenCalledOnce();
+  expect(release).toHaveBeenCalledOnce();
+  expect(result.current.isAwaitingPageClarification).toBe(false);
+  expect(
+    execute.mock.calls.map(([request, context]) => [
+      request.mode,
+      context.savedSections?.sections,
+    ])
+  ).toEqual([
+    ["fullPageUpdate", [template]],
+    ["fullPageUpdate", [template]],
+  ]);
+  expect(
+    execute.mock.calls[1][0].messages.map(({ content }) => content)
+  ).toEqual([
+    "Create a welcome page",
+    "What should the headline say?",
+    "Welcome",
+  ]);
+  expect(commit).toHaveBeenCalledOnce();
+  expect(data.content[0].props.content[1].props.text).toBe("Welcome");
+});

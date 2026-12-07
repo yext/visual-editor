@@ -53,6 +53,40 @@ export const applyFullPageUpdateStep = <T extends Content>(
   if (step.kind === "keep") {
     return candidate;
   }
+  if (step.kind === "update") {
+    const saved = new Map<string, SavedComponent>();
+    walkAuthored(
+      catalog,
+      candidate,
+      ({ component }) => {
+        saved.set(component.props.id, component);
+      },
+      { identityOnly: true }
+    );
+    const existing = saved.get(step.sectionId)!;
+    if (
+      step.section.props.id !== existing.props.id ||
+      step.section.type !== existing.type
+    ) {
+      throw new Error("Content updates must preserve the Section identity.");
+    }
+    for (const id of step.componentIds) {
+      const component = saved.get(id);
+      if (!component || !can("edit", component)) {
+        throw new Error("Editor permission denied: edit");
+      }
+    }
+    const owner = section!.collection.ownerId;
+    const siblings: SavedComponent[] = owner
+      ? saved.get(owner)!.props.content
+      : candidate.content;
+    siblings[siblings.indexOf(existing)] = {
+      ...existing,
+      props: clone(step.section.props),
+    };
+    validateAuthored(catalog, candidate);
+    return candidate;
+  }
   const structure = (
     operation: Extract<SectionEditOperation, { kind: "remove" | "reorder" }>
   ) => {

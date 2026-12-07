@@ -51,11 +51,13 @@ export const LayoutGenerationChat = ({
   disabled,
   active,
   showEditorSelection,
+  adaptPageToIntent,
 }: {
   chat: ReturnType<typeof useLayoutGenerationChat>;
   disabled: boolean;
   active: boolean;
   showEditorSelection?: boolean;
+  adaptPageToIntent?: boolean;
 }) => {
   const intent = React.useContext(IntentPageGenerationChatContext);
   const logRef = React.useRef<HTMLDivElement>(null);
@@ -361,8 +363,11 @@ export const LayoutGenerationChat = ({
           disabled={disabled}
           active={active}
           showEditorSelection={showEditorSelection}
+          adaptPageToIntent={adaptPageToIntent}
           canCancel={
-            chat.isStreaming || intent?.state.stage === "clarification"
+            chat.isStreaming ||
+            chat.isAwaitingPageClarification ||
+            intent?.state.stage === "clarification"
           }
         />
         <footer className="local-editor-chat-footer">

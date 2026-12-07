@@ -39,7 +39,7 @@ export const SaveSectionAction = ({
   const storage = useContext(SavedSectionsContext);
   const getPuck = useGetPuck();
   const selected = usePuck((puck) => (storage ? puck.selectedItem : null));
-  if (!storage || !selected || disabled) {
+  if (!storage || !selected || disabled || storage.frozen) {
     return null;
   }
   const { appState, config } = getPuck();
@@ -232,6 +232,7 @@ export const SavedSectionEditor = ({
               props: {
                 ...section.component.props,
                 savedSectionName: section.name,
+                savedSectionId: section.id,
               },
             },
             targetStreamDocument

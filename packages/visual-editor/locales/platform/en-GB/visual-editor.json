@@ -560,7 +560,7 @@
   "savedSectionName": "Section name",
   "savedSectionNameRequired": "Enter a section name.",
   "savedSections": "Saved sections",
-  "savedSectionUnavailable": "This section is unavailable in this layout.",
+  "savedSectionUnavailable": "This section is currently unavailable.",
   "schemaMarkup": "Schema Markup",
   "schemaMode": "Schema Mode",
   "search": "Search",

@@ -15,6 +15,7 @@ import { compileGenerationSchema } from "../workflows/fullPageGeneration/pageSch
 import { compileGenerationPreparation } from "../workflows/fullPageGeneration/preparation.ts";
 import { generationPreparationSchema } from "../workflows/fullPageGeneration/preparationContracts.ts";
 import type { Content } from "../shared/authoredValues.ts";
+import { compileSavedSectionPage } from "../workflows/savedSectionPageSchema.ts";
 import type {
   GenerationEnvironment,
   GenerationResult,
@@ -45,8 +46,20 @@ export type CompiledGenerationRequest = {
 export const compileGenerationRequest = (
   { mode, context, currentData }: ValidatedGenerationRequest,
   catalog: GenerationEnvironment["catalog"],
-  locales: string[]
+  locales: string[],
+  savedSections?: GenerationEnvironment["savedSections"],
+  entityFields?: NonNullable<GenerationEnvironment["entity"]>["fields"]
 ): CompiledGenerationRequest => {
+  if (savedSections && (mode === "create" || mode === "fullPageUpdate")) {
+    return compileSavedSectionPage(
+      mode,
+      savedSections,
+      catalog,
+      currentData as Content,
+      locales,
+      entityFields
+    );
+  }
   if (mode === "fullPageUpdate") {
     return compileFullPageUpdateSchema(
       catalog,

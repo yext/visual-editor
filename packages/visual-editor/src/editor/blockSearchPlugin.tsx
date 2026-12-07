@@ -277,7 +277,7 @@ function SearchableBlocks(): React.ReactElement {
                           type="button"
                           aria-label={deleteLabel}
                           title={deleteLabel}
-                          disabled={dragging}
+                          disabled={dragging || savedSections.frozen}
                           onClick={(): void => {
                             if (
                               !window.confirm(
@@ -310,7 +310,7 @@ function SearchableBlocks(): React.ReactElement {
                         <small className="ve-saved-section-unavailable">
                           {pt(
                             "savedSectionUnavailable",
-                            "This section is unavailable in this layout."
+                            "This section is currently unavailable."
                           )}
                         </small>
                       )}

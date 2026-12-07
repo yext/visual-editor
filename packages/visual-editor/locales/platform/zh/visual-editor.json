@@ -560,7 +560,7 @@
   "savedSectionName": "栏目名称",
   "savedSectionNameRequired": "输入部分名称。",
   "savedSections": "保存的部分",
-  "savedSectionUnavailable": "此部分在此布局中不可用。",
+  "savedSectionUnavailable": "此部分目前不可用。",
   "schemaMarkup": "模式标记",
   "schemaMode": "架构模式",
   "search": "搜索",
