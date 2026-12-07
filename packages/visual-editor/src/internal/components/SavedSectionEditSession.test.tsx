@@ -20,12 +20,13 @@ import { SavedSectionEditor } from "./SavedSectionEditor.tsx";
 import { withSavedSectionDrawers } from "./savedSectionDrawerConfig.ts";
 
 it.each([
-  ["Box", "Menu"],
-  ["ExpandedHeader", "Header"],
-  ["ExpandedFooter", "Footer"],
-])(
-  "when editing a saved %s then only new copies use its changes",
-  async (type, name): Promise<void> => {
+  ["Box", "Menu", true],
+  ["ExpandedHeader", "Header", true],
+  ["ExpandedFooter", "Footer", true],
+  ["ExpandedFooter", "Edit-only footer", false],
+] as const)(
+  "when editing a saved %s named %s then it saves independently of the page",
+  async (type, name, allowInsert): Promise<void> => {
     const rootZone = "root:default-zone";
     const storageKey =
       "visual-editor.local-editor.saved-sections.v1:%2Ftest-edit:saved";
@@ -52,6 +53,7 @@ it.each([
     const config: Config = {
       components: {
         [type]: {
+          permissions: { insert: allowInsert },
           fields: {
             title: { type: "text" },
             content: { type: "slot", allow: ["Text"] },
@@ -164,6 +166,12 @@ it.each([
       const pencil = await screen.findByRole("button", {
         name: `Edit ${name}`,
       });
+      if (!allowInsert) {
+        expect(pencil).toHaveProperty("disabled", false);
+        expect(screen.getByTestId(`drawer-item:${type}`).className).toContain(
+          "disabled"
+        );
+      }
       const page = getPage().appState.data;
       const history = getPage().history.histories;
       const search = screen.getByRole("searchbox", {
@@ -253,9 +261,44 @@ it.each([
         expect(getPage().history.histories).toBe(history);
         write.mockRestore();
       }
-      fireEvent.click(
-        within(dialog).getByRole("button", { name: "Save changes" })
-      );
+      if (name === "Menu") {
+        let finishSave!: () => void;
+        Object.defineProperty(window.navigator, "locks", {
+          configurable: true,
+          value: {
+            request: (_key: string, write: () => void): Promise<void> =>
+              new Promise<void>((resolve) => {
+                finishSave = (): void => {
+                  write();
+                  resolve();
+                };
+              }),
+          },
+        });
+        act((): void =>
+          getDraft().dispatch({
+            type: "setUi",
+            ui: { itemSelector: { zone: "catalog:content", index: 0 } },
+          })
+        );
+        const [text] = await within(dialog).findAllByDisplayValue("New child");
+        fireEvent.click(
+          within(dialog).getByRole("button", { name: "Save changes" })
+        );
+        expect(dialog.getAttribute("aria-busy")).toBe("true");
+        const pending = getDraft().appState.data;
+        fireEvent.change(text, { target: { value: "Later edit" } });
+        fireEvent.keyDown(dialog, { key: "z", ctrlKey: true });
+        fireEvent.keyDown(within(dialog).getByRole("navigation"), {
+          key: "Delete",
+        });
+        expect(getDraft().appState.data).toBe(pending);
+        await act(async (): Promise<void> => finishSave());
+      } else {
+        fireEvent.click(
+          within(dialog).getByRole("button", { name: "Save changes" })
+        );
+      }
       await waitFor((): void =>
         expect(screen.queryByRole("dialog")).toBeNull()
       );
@@ -286,6 +329,10 @@ it.each([
       });
       expect(getPage().appState.data).toEqual(page);
       expect(getPage().history.histories).toBe(history);
+
+      if (!allowInsert) {
+        return;
+      }
 
       if (type !== "Box") {
         act((): void =>
@@ -323,6 +370,9 @@ it.each([
         )
       ).toBe(false);
     } finally {
+      if (name === "Menu") {
+        Reflect.deleteProperty(window.navigator, "locks");
+      }
       vi.unstubAllGlobals();
       window.localStorage.removeItem(storageKey);
     }

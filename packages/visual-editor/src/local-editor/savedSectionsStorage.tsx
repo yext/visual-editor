@@ -16,7 +16,11 @@ export type SavedSection = {
   component: ComponentData;
 };
 
-export class SavedSectionConflictError extends Error {}
+export class SavedSectionConflictError extends Error {
+  constructor(readonly reason: "changed" | "deleted") {
+    super(`Saved section ${reason}.`);
+  }
+}
 
 export const SavedSectionsContext = React.createContext<{
   sections: SavedSection[];
@@ -183,13 +187,13 @@ export function SavedSectionsProvider({
   const updateSection = React.useCallback(
     (original: SavedSection, component: ComponentData): Promise<void> =>
       changeSection(original.id, (key): void => {
-        const current = savedSectionSchema.safeParse(
-          JSON.parse(window.localStorage.getItem(key) ?? "null")
-        );
+        const stored = window.localStorage.getItem(key);
+        if (stored === null) {
+          throw new SavedSectionConflictError("deleted");
+        }
+        const current = savedSectionSchema.safeParse(JSON.parse(stored));
         if (!current.success || !isDeepEqual(current.data, original)) {
-          throw new SavedSectionConflictError(
-            "Saved section changed or was deleted."
-          );
+          throw new SavedSectionConflictError("changed");
         }
         const serialized = JSON.stringify({ ...current.data, component });
         savedSectionSchema.parse(JSON.parse(serialized));

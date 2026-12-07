@@ -37,13 +37,15 @@ const blockedEvents = [
   "keyup",
 ];
 
-/** Block editor mutations in the page and Puck's iframe while allowing scrolling. */
+/** Block editor mutations in the page and Puck's iframe. Pass false to block chat controls too. */
 export const lockEditorInteraction = (
   frame: HTMLElement,
-  allowInteraction?: {
-    selector: string;
-    onEscape: () => void;
-  }
+  allowInteraction?:
+    | {
+        selector: string;
+        onEscape: () => void;
+      }
+    | false
 ) => {
   const cleanups: (() => void)[] = [];
   const documents = new Set<Document>();
@@ -54,7 +56,7 @@ export const lockEditorInteraction = (
     documents.add(doc);
     const view = doc.defaultView;
     const isAllowedInteraction = (event: Event): boolean => {
-      if (embedded) return false;
+      if (embedded || allowInteraction === false) return false;
       const target = event.target as Element | null;
       if (!target?.closest || !frame.contains(target)) return false;
       return (

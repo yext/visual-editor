@@ -292,8 +292,7 @@ export function isSavedSectionCompatible(
   try {
     if (
       getSavedSectionRole(component) !== destination.role ||
-      !isSectionComponent(component, config, !destination.parentId) ||
-      config.components[component.type].permissions?.insert === false
+      !isSectionComponent(component, config, !destination.parentId)
     ) {
       return false;
     }
@@ -405,7 +404,8 @@ export function prepareSavedSectionInsert(
     destination.occupiedIndex !== undefined ||
     index < destination.startIndex ||
     index > destination.endIndex ||
-    !isSavedSectionCompatible(component, config, destination)
+    !isSavedSectionCompatible(component, config, destination) ||
+    config.components[component.type].permissions?.insert === false
   ) {
     throw new Error("Cannot insert this section here.");
   }

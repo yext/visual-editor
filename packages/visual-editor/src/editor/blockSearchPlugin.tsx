@@ -251,6 +251,9 @@ export function SearchableBlocks(): React.ReactElement {
                 {matchingSavedSections.map((section) => {
                   const sectionType =
                     savedSectionEditor.getSavedSectionType(section);
+                  const canEdit =
+                    !!savedSectionEditor.editSection &&
+                    savedSectionEditor.canEditSection(section);
                   const deleteLabel = pt(
                     "deleteSavedSection",
                     "Delete {{name}}",
@@ -283,7 +286,7 @@ export function SearchableBlocks(): React.ReactElement {
                             type="button"
                             aria-label={editLabel}
                             title={editLabel}
-                            disabled={dragging || !sectionType}
+                            disabled={dragging || !canEdit}
                             onClick={(event): void =>
                               savedSectionEditor.editSection?.(
                                 section,
@@ -328,7 +331,7 @@ export function SearchableBlocks(): React.ReactElement {
                           <Trash2 size={14} aria-hidden="true" />
                         </button>
                       </div>
-                      {!sectionType && (
+                      {!sectionType && !canEdit && (
                         <small className="ve-saved-section-unavailable">
                           {pt(
                             "savedSectionUnavailable",

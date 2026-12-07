@@ -370,6 +370,7 @@ it("when the Local Editor has saved sections then only those sections appear in 
           value={{
             advancedOptions: false,
             editSection,
+            canEditSection: (section): boolean => section.id === "available",
             setAdvancedOptions: vi.fn(),
             isStructureFixed: (): boolean => false,
             getSavedSectionType: (section: SavedSection): string | undefined =>

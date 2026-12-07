@@ -305,7 +305,7 @@ it("when updating a saved section then only that record changes and stale drafts
   ).toEqual(fresh);
   await expect(
     result.current.updateSection(original, original.component)
-  ).rejects.toThrow("Saved section changed or was deleted.");
+  ).rejects.toMatchObject({ reason: "changed" });
 
   unmount();
   const reopened = renderHook(useSavedSections, { wrapper });
@@ -313,7 +313,7 @@ it("when updating a saved section then only that record changes and stale drafts
   await act(() => reopened.result.current.deleteSection(original.id));
   await expect(
     reopened.result.current.updateSection(fresh, original.component)
-  ).rejects.toThrow("Saved section changed or was deleted.");
+  ).rejects.toMatchObject({ reason: "deleted" });
   expect(reopened.result.current.sections).toEqual([footer]);
 });
 

@@ -224,26 +224,35 @@ export const SavedSectionEditor = ({
     dispatch({ type: "setUi", ui: appState.ui });
   }, [histories, getPuck]);
 
-  const getSavedSectionType = useCallback(
-    (section: SavedSection): string | undefined => {
-      const { appState, config, getPermissions } = getPuck();
+  const canEditSection = useCallback(
+    (section: SavedSection): boolean => {
+      const { appState, config } = getPuck();
       const destination = getSavedSectionDestination(
         appState.data,
         config,
         section.component
       );
+      return (
+        active.current.enabled &&
+        !!destination &&
+        isSavedSectionCompatible(section.component, config, destination)
+      );
+    },
+    [getPuck]
+  );
+  const getSavedSectionType = useCallback(
+    (section: SavedSection): string | undefined => {
+      const { config, getPermissions } = getPuck();
       const type = getSavedSectionDrawerType(section);
       if (
-        active.current.enabled &&
-        destination &&
         Object.hasOwn(config.components, type) &&
         getPermissions({ type: section.component.type }).insert &&
-        isSavedSectionCompatible(section.component, config, destination)
+        canEditSection(section)
       ) {
         return type;
       }
     },
-    [getPuck]
+    [canEditSection, getPuck]
   );
   const isStructureFixed = useCallback(
     (componentId: string): boolean => {
@@ -472,9 +481,10 @@ export const SavedSectionEditor = ({
     <SavedSectionEditorContext.Provider
       value={{
         getSavedSectionType,
+        canEditSection,
         editSection: getSectionEditOptions
           ? (section, trigger): void => {
-              if (!getSavedSectionType(section)) {
+              if (!canEditSection(section)) {
                 return;
               }
               const { appState } = getPuck();

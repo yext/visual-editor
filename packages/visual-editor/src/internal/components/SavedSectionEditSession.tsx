@@ -187,13 +187,16 @@ export function SavedSectionEditSession({
     onClose();
   }, [cancel, onClose]);
   React.useLayoutEffect((): (() => void) | undefined => {
+    if (saving && dialog.current) {
+      return lockEditorInteraction(dialog.current, false);
+    }
     if (isStreaming && dialog.current) {
       return lockEditorInteraction(dialog.current, {
         selector: "[data-saved-section-cancel]",
         onEscape: closeDraft,
       });
     }
-  }, [isStreaming, closeDraft]);
+  }, [saving, isStreaming, closeDraft]);
   const DraftOverride = React.useCallback(
     ({ children }: { children: React.ReactNode }): React.ReactElement => (
       <DraftEditor streamDocument={streamDocument}>{children}</DraftEditor>
@@ -306,14 +309,21 @@ export function SavedSectionEditSession({
       await storage.updateSection(section, snapshot);
       onClose();
     } catch (failure) {
-      setError(
-        failure instanceof SavedSectionConflictError
-          ? pt(
-              "savedSectionEditConflict",
-              "This saved section changed or was deleted. Cancel and open it again."
-            )
-          : pt("failedToSaveSection", "Cannot save this section.")
-      );
+      if (failure instanceof SavedSectionConflictError) {
+        setError(
+          failure.reason === "deleted"
+            ? pt(
+                "savedSectionEditDeleted",
+                "This saved section was deleted. Cancel to close the editor."
+              )
+            : pt(
+                "savedSectionEditConflict",
+                "This saved section changed. Cancel and open it again."
+              )
+        );
+      } else {
+        setError(pt("failedToSaveSection", "Cannot save this section."));
+      }
       savingRef.current = false;
       setSaving(false);
     }
@@ -332,7 +342,7 @@ export function SavedSectionEditSession({
         <Content
           ref={dialog}
           data-saved-section-edit=""
-          aria-busy={isStreaming || undefined}
+          aria-busy={saving || isStreaming || undefined}
           className="ve-fixed ve-inset-0 ve-z-50 ve-bg-white ve-outline-none"
           aria-describedby={undefined}
           onInteractOutside={(event): void => event.preventDefault()}
