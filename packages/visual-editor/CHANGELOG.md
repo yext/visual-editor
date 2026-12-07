@@ -1,3 +1,14 @@
+#### 2.0.0 (2026-12-07)
+
+##### Chores
+
+- upgrade puck to 0.24.2 ([#1404](https://github.com/yext/visual-editor/pull/1404)) ([8d285978](https://github.com/yext/visual-editor/commit/8d2859780f79e80a80d6dfae9a1ac12bcc554ba6))
+
+##### New Features
+
+- add stripHtml handlebars helper ([#1407](https://github.com/yext/visual-editor/pull/1407)) ([c0d2efe0](https://github.com/yext/visual-editor/commit/c0d2efe02df45f021bad453de56f1d67e59f9171))
+- add yextve logs for Section Library revisions ([#1406](https://github.com/yext/visual-editor/pull/1406)) ([2239ccae](https://github.com/yext/visual-editor/commit/2239ccae06f4a6c308c84c11a5906a3db6154532))
+
 #### 2.0.0-beta.15 (2026-12-01)
 
 ##### Chores
