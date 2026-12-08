@@ -324,7 +324,7 @@ it("waits for preview styles before revealing the tooltip", async () => {
   expect(tooltip.textContent).not.toContain("Loading preview");
 });
 
-it("when the Local Editor has saved sections then only those sections appear in the drawer", (): void => {
+it("when the Local Editor has saved sections then only those sections appear in the drawer", async (): Promise<void> => {
   const native = mount();
   const nativeHandle = screen
     .getByTestId("drawer-item:Heading")
@@ -345,6 +345,7 @@ it("when the Local Editor has saved sections then only those sections appear in 
     },
   ];
   const deleteSection = vi.fn();
+  const editSection = vi.fn();
   const { search } = mount(
     {
       ...config,
@@ -358,11 +359,18 @@ it("when the Local Editor has saved sections then only those sections appear in 
     },
     (editor): React.ReactElement => (
       <SavedSectionsContext.Provider
-        value={{ sections, saveSection: vi.fn(), deleteSection }}
+        value={{
+          sections,
+          saveSection: vi.fn(),
+          updateSection: vi.fn(),
+          deleteSection,
+        }}
       >
         <SavedSectionEditorContext.Provider
           value={{
             advancedOptions: false,
+            editSection,
+            canEditSection: (section): boolean => section.id === "available",
             setAdvancedOptions: vi.fn(),
             isStructureFixed: (): boolean => false,
             getSavedSectionType: (section: SavedSection): string | undefined =>
@@ -398,7 +406,13 @@ it("when the Local Editor has saved sections then only those sections appear in 
     row.contains(screen.getByRole("button", { name: "Delete Café menu" }))
   ).toBe(false);
 
+  const editMenu = screen.getByRole("button", { name: "Edit Café menu" });
+  fireEvent.click(editMenu);
+  expect(editSection).toHaveBeenCalledExactlyOnceWith(sections[0], editMenu);
   fireEvent.change(search, { target: { value: "cafe address" } });
+  expect(
+    screen.getByRole("button", { name: "Edit Café address" })
+  ).toHaveProperty("disabled", true);
   expect(visibleNames()).toEqual(["drawer-item:Address"]);
   expect(screen.getByTestId("drawer-item:Address").className).toContain(
     "disabled"
@@ -421,7 +435,7 @@ it("when the Local Editor has saved sections then only those sections appear in 
       'Delete "Café address" from Saved sections?'
     );
     expect(deleteSection).toHaveBeenCalledExactlyOnceWith("unavailable");
-    expect(document.activeElement).toBe(search);
+    await waitFor((): void => expect(document.activeElement).toBe(search));
   } finally {
     confirm.mockRestore();
   }
@@ -430,7 +444,12 @@ it("when the Local Editor has saved sections then only those sections appear in 
 it("when the Local Editor catalog is empty then the drawer shows an empty state", (): void => {
   mount(config, (editor): React.ReactElement => (
     <SavedSectionsContext.Provider
-      value={{ sections: [], saveSection: vi.fn(), deleteSection: vi.fn() }}
+      value={{
+        sections: [],
+        saveSection: vi.fn(),
+        updateSection: vi.fn(),
+        deleteSection: vi.fn(),
+      }}
     >
       {editor}
     </SavedSectionsContext.Provider>

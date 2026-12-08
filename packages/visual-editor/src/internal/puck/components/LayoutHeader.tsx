@@ -97,8 +97,11 @@ export const LayoutHeader = (props: LayoutHeaderProps) => {
   });
 
   useEffect(() => {
-    onHistoryChange(histories, index);
-  }, [index, histories, onHistoryChange]);
+    // A rejected drawer drop can restore history before this effect runs.
+    if (getPuck().history.histories === histories) {
+      onHistoryChange(histories, index);
+    }
+  }, [index, histories, onHistoryChange, getPuck]);
 
   useEffect(translatePuckSidebars, [i18n.language]);
   useEffect(

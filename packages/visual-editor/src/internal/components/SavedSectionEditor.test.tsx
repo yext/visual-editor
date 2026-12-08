@@ -3,6 +3,7 @@ import {
   useGetPuck,
   type ComponentData,
   type Config,
+  type Data,
   type OnAction,
   type PuckAction,
 } from "@puckeditor/core";
@@ -14,6 +15,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import React from "react";
+import { toast } from "sonner";
 import { expect, it, vi } from "vitest";
 import {
   SavedSectionsContext,
@@ -86,6 +88,7 @@ it("when a saved section is dropped twice, then Puck inserts and records the ori
           sections,
           saveSection: (name, component): void =>
             setSections([{ id: "saved", name, component }]),
+          updateSection: vi.fn(),
           deleteSection: vi.fn(),
         }}
       >
@@ -405,6 +408,226 @@ it("when a generated section's child is selected then styling is behind Advanced
     expect(await screen.findByDisplayValue("Red")).toBeDefined();
     expect(screen.queryByLabelText("Advanced Options")).toBeNull();
   } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it("when saved landmarks are dropped, then only the matching empty root positions accept a copy", async (): Promise<void> => {
+  const actionRef: React.MutableRefObject<OnAction | undefined> = {
+    current: undefined,
+  };
+  const config: Config = {
+    root: {
+      metadata: {
+        rootAllowedComponentIds: ["ExpandedHeader", "Box", "MainContent"],
+      },
+    },
+    components: {
+      ExpandedHeader: {
+        fields: { title: { type: "text" } },
+        render: (): React.ReactElement => <></>,
+      },
+      Box: { render: (): React.ReactElement => <></> },
+      MainContent: {
+        fields: { content: { type: "slot" } },
+        render: (): React.ReactElement => <></>,
+      },
+    },
+  };
+  const sections: SavedSection[] = [
+    {
+      id: "header",
+      name: "Header",
+      component: {
+        type: "ExpandedHeader",
+        props: { id: "original-header", title: "Navigation" },
+      },
+    },
+    {
+      id: "footer",
+      name: "Footer",
+      component: {
+        type: "Box",
+        props: { id: "original-footer", as: "footer" },
+      },
+    },
+  ];
+  const editorConfig = withSavedSectionDrawers(config, sections);
+  let getPuck!: ReturnType<typeof useGetPuck>;
+  const drawerTypes: (string | undefined)[] = [];
+  const Controls = (): null => {
+    getPuck = useGetPuck();
+    const editor = React.useContext(SavedSectionEditorContext)!;
+    drawerTypes.splice(
+      0,
+      drawerTypes.length,
+      ...sections.map(editor.getSavedSectionType)
+    );
+    return null;
+  };
+  const EditorOverride = ({
+    children,
+  }: {
+    children: React.ReactNode;
+  }): React.ReactElement => (
+    <SavedSectionEditor
+      streamDocument={{}}
+      blocked={false}
+      actionRef={actionRef}
+    >
+      <Controls />
+      {children}
+    </SavedSectionEditor>
+  );
+  const PageGroup = ({ data }: { data: Data }): React.ReactElement => (
+    <SavedSectionsContext.Provider
+      value={{
+        sections,
+        saveSection: vi.fn(),
+        updateSection: vi.fn(),
+        deleteSection: vi.fn(),
+      }}
+    >
+      <Puck
+        config={editorConfig}
+        data={data}
+        iframe={{ enabled: false }}
+        onAction={(action, state, previous): void =>
+          actionRef.current?.(action, state, previous)
+        }
+        overrides={{ puck: EditorOverride }}
+      >
+        <Puck.Fields />
+      </Puck>
+    </SavedSectionsContext.Provider>
+  );
+  const drop = async (
+    name: string,
+    zone: string,
+    index: number
+  ): Promise<void> => {
+    await act(async (): Promise<void> => {
+      const { dispatch } = getPuck();
+      dispatch({
+        type: "insert",
+        componentType: `SavedSection-${name}`,
+        destinationZone: zone,
+        destinationIndex: index,
+        id: `pending-${name}`,
+        recordHistory: true,
+      });
+      dispatch({
+        type: "setUi",
+        ui: { itemSelector: { zone, index }, isDragging: false },
+        recordHistory: true,
+      });
+    });
+  };
+  const rootZone = "root:default-zone";
+  const toaster = vi.spyOn(toast, "error");
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => ({
+      matches: true,
+      addEventListener(): void {},
+      removeEventListener(): void {},
+    }))
+  );
+  try {
+    const firstGroup = render(
+      <PageGroup
+        data={{
+          root: {},
+          content: [
+            { type: "MainContent", props: { id: "main", content: [] } },
+          ],
+        }}
+      />
+    );
+    await waitFor((): void =>
+      expect(drawerTypes).toEqual([
+        "SavedSection-header",
+        "SavedSection-footer",
+      ])
+    );
+    await drop("header", rootZone, 0);
+    await waitFor((): void => expect(getPuck().history.index).toBe(1));
+    await drop("footer", rootZone, 2);
+    await waitFor((): void => expect(getPuck().history.index).toBe(2));
+    const originalHistory = getPuck().history.histories;
+    const [header, , footer] = getPuck().appState.data.content;
+    expect(header.props.savedSectionName).toBe("Header");
+    expect(footer.props.savedSectionName).toBe("Footer");
+    expect(header.props.id).not.toBe(sections[0].component.props.id);
+    expect(footer.props.id).not.toBe(sections[1].component.props.id);
+    expect(JSON.stringify(originalHistory)).not.toMatch(
+      /SavedSection-|pending-/
+    );
+
+    act((): void => getPuck().history.back());
+    for (const [name, zone, index] of [
+      ["header", rootZone, 0],
+      ["footer", rootZone, 0],
+      ["footer", "main:content", 0],
+    ] as const) {
+      await drop(name, zone, index);
+      // Wait past Puck's 250 ms history debounce.
+      await act(async (): Promise<void> => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 300));
+      });
+      expect(getPuck().history.histories).toBe(originalHistory);
+      expect(getPuck().history.index).toBe(1);
+      expect(getPuck().appState.data.content).toHaveLength(2);
+      expect(getPuck().appState.data.content[1].props.content).toEqual([]);
+      if (name === "header") {
+        expect(getPuck().selectedItem?.props.id).toBe(header.props.id);
+        expect(getPuck().appState.ui.plugin.current).toBe("outline");
+      }
+    }
+    expect(toaster).toHaveBeenCalledWith(
+      "Remove the existing header or footer before adding another."
+    );
+    act((): void => getPuck().history.forward());
+    expect(getPuck().appState.data.content[2].props.id).toBe(footer.props.id);
+
+    act((): void =>
+      getPuck().dispatch({ type: "remove", zone: rootZone, index: 0 })
+    );
+    await waitFor((): void => expect(getPuck().history.index).toBe(3));
+    act((): void =>
+      getPuck().dispatch({ type: "remove", zone: rootZone, index: 1 })
+    );
+    await waitFor((): void => expect(getPuck().history.index).toBe(4));
+    expect(getPuck().appState.data.content).toHaveLength(1);
+    await drop("header", rootZone, 0);
+    await waitFor((): void => expect(getPuck().history.index).toBe(5));
+    await drop("footer", rootZone, 2);
+    await waitFor((): void => expect(getPuck().history.index).toBe(6));
+    expect(getPuck().appState.data.content[0].props.id).not.toBe(
+      header.props.id
+    );
+    expect(getPuck().appState.data.content[2].props.id).not.toBe(
+      footer.props.id
+    );
+    firstGroup.unmount();
+
+    render(<PageGroup data={{ root: {}, content: [] }} />);
+    await waitFor((): void =>
+      expect(drawerTypes[0]).toBe("SavedSection-header")
+    );
+    await drop("header", rootZone, 0);
+    await waitFor((): void => expect(getPuck().history.index).toBe(1));
+    const title = await screen.findByDisplayValue("Navigation");
+    fireEvent.change(title, { target: { value: "New navigation" } });
+    await waitFor((): void => {
+      const copy = getPuck().appState.data.content[0];
+      expect(copy.props.title).toBe("New navigation");
+      expect(copy.props.id).not.toBe(header.props.id);
+    });
+    expect(header.props.title).toBe("Navigation");
+    expect(sections[0].component.props.title).toBe("Navigation");
+  } finally {
+    toaster.mockRestore();
     vi.unstubAllGlobals();
   }
 });

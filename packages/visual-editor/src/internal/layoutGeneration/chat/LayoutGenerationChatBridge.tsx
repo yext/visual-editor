@@ -91,7 +91,10 @@ const LayoutGenerationChatCanvasBridge = ({
   }, [getPuck, intentChat]);
 
   const follower = React.useMemo(
-    () => createPreviewSectionFollower(window.document),
+    () =>
+      canvas.savedSection
+        ? undefined
+        : createPreviewSectionFollower(window.document),
     [canvas, getPuck, locale, intent]
   );
 
@@ -101,10 +104,10 @@ const LayoutGenerationChatCanvasBridge = ({
   React.useEffect(
     () =>
       canvas.attach({
-        beginPresentation: () => follower.stop(),
+        beginPresentation: () => follower?.stop(),
         prepareSection: async (sectionId, signal) => {
           canvas.buildingSection(sectionId);
-          await follower.followSection(sectionId, signal);
+          await follower?.followSection(sectionId, signal);
         },
         inspect: (data) => {
           const catalog =
@@ -150,8 +153,13 @@ const LayoutGenerationChatCanvasBridge = ({
         read: () => clonePuckResolveData(getPuck().appState.data),
         validateInitial: (data) => {
           const { config } = getPuck();
+          const catalog = canvas.catalog ?? getGenerationCatalog(config);
+          if (canvas.savedSection) {
+            validateAuthored(catalog, data);
+            return;
+          }
           validateInitialChatLayout(
-            canvas.catalog ?? getGenerationCatalog(config),
+            catalog,
             data as any,
             (type) => config.components[type]?.label ?? type
           );
@@ -261,7 +269,7 @@ const LayoutGenerationChatCanvasBridge = ({
         preview: (data, options) => {
           const { appState, config, dispatch, selectedItem } = getPuck();
           const before = appState.data;
-          if (options?.follow !== false) follower.follow(before, data);
+          if (options?.follow !== false) follower?.follow(before, data);
           const next = reusePreviewData(before, data);
           const itemSelector = selectionForData(
             next,
@@ -286,7 +294,7 @@ const LayoutGenerationChatCanvasBridge = ({
         commit: (data: Data, baseline: Data) => {
           const { history, appState, config, selectedItem } = getPuck();
           const selectedId = selectedItem?.props.id;
-          follower.follow(appState.data, data);
+          follower?.follow(appState.data, data);
           const histories = history.histories.slice(0, history.index + 1);
           // Preserve the exact starting data even if the last manual edit was still debouncing.
           histories[history.index] = {
@@ -320,6 +328,9 @@ const LayoutGenerationChatCanvasBridge = ({
     [canvas, getPuck, locale, intent, follower]
   );
   // Detaching the canvas can finalize a preview; cancel its pending scroll too.
-  React.useEffect(() => () => follower.stop(), [follower]);
-  return <GenerationSectionOverlays canvas={canvas} />;
+  React.useEffect(() => () => follower?.stop(), [follower]);
+  // The draft can contain the same component Id as the page behind it.
+  return canvas.savedSection ? null : (
+    <GenerationSectionOverlays canvas={canvas} />
+  );
 };

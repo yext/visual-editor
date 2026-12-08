@@ -6,7 +6,7 @@ import {
   type Plugin,
   type UiState,
 } from "@puckeditor/core";
-import { ChevronDown, Search, Trash2, X } from "lucide-react";
+import { ChevronDown, Pencil, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { BlockPreview, type BlockPreviewTarget } from "./BlockPreview.tsx";
 import {
@@ -120,7 +120,8 @@ function BlockItem({
   );
 }
 
-function SearchableBlocks(): React.ReactElement {
+/** Render the Blocks panel with a stable component identity across editor updates. */
+export function SearchableBlocks(): React.ReactElement {
   usePlatformTranslation();
   const config = usePuck((state) => state.config);
   const categories = usePuck((state) => state.appState.ui.componentList);
@@ -250,6 +251,9 @@ function SearchableBlocks(): React.ReactElement {
                 {matchingSavedSections.map((section) => {
                   const sectionType =
                     savedSectionEditor.getSavedSectionType(section);
+                  const canEdit =
+                    !!savedSectionEditor.editSection &&
+                    savedSectionEditor.canEditSection(section);
                   const deleteLabel = pt(
                     "deleteSavedSection",
                     "Delete {{name}}",
@@ -257,6 +261,9 @@ function SearchableBlocks(): React.ReactElement {
                       name: section.name,
                     }
                   );
+                  const editLabel = pt("editSavedSection", "Edit {{name}}", {
+                    name: section.name,
+                  });
                   return (
                     <div
                       key={section.id}
@@ -272,13 +279,31 @@ function SearchableBlocks(): React.ReactElement {
                           label={section.name}
                           isDragDisabled={!sectionType}
                         />
+                        {savedSectionEditor.editSection && (
+                          <button
+                            className="ve-saved-section-action"
+                            data-saved-section-edit-id={section.id}
+                            type="button"
+                            aria-label={editLabel}
+                            title={editLabel}
+                            disabled={dragging || !canEdit}
+                            onClick={(event): void =>
+                              savedSectionEditor.editSection?.(
+                                section,
+                                event.currentTarget
+                              )
+                            }
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                          </button>
+                        )}
                         <button
-                          className="ve-saved-section-delete"
+                          className="ve-saved-section-action ve-saved-section-delete"
                           type="button"
                           aria-label={deleteLabel}
                           title={deleteLabel}
                           disabled={dragging}
-                          onClick={(): void => {
+                          onClick={async (): Promise<void> => {
                             if (
                               !window.confirm(
                                 pt(
@@ -291,7 +316,7 @@ function SearchableBlocks(): React.ReactElement {
                               return;
                             }
                             try {
-                              savedSections.deleteSection(section.id);
+                              await savedSections.deleteSection(section.id);
                               input.current?.focus();
                             } catch {
                               toast.error(
@@ -306,7 +331,7 @@ function SearchableBlocks(): React.ReactElement {
                           <Trash2 size={14} aria-hidden="true" />
                         </button>
                       </div>
-                      {!sectionType && (
+                      {!sectionType && !canEdit && (
                         <small className="ve-saved-section-unavailable">
                           {pt(
                             "savedSectionUnavailable",

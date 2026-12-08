@@ -2,10 +2,17 @@ import {
   ActionBar,
   createUsePuck,
   useGetPuck,
+  type Data,
   type OnAction,
 } from "@puckeditor/core";
 import { SaveIcon } from "lucide-react";
-import React, { useCallback, useContext, useEffect, useRef } from "react";
+import React, {
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import {
   SavedSectionsContext,
@@ -15,6 +22,10 @@ import { isDeepEqual } from "../../utils/deepEqual.ts";
 import { pt } from "../../utils/i18n/platform.ts";
 import type { StreamDocument } from "../../utils/types/StreamDocument.ts";
 import { buildPuckHistoryState } from "../utils/buildPuckHistoryState.ts";
+import {
+  SavedSectionEditSession,
+  type SavedSectionEditOptions,
+} from "./SavedSectionEditSession.tsx";
 import {
   canSaveSection,
   getSavedSectionDestination,
@@ -94,11 +105,13 @@ export const SavedSectionEditor = ({
   streamDocument,
   blocked,
   actionRef,
+  getSectionEditOptions,
 }: {
   children: React.ReactNode;
   streamDocument: StreamDocument;
   blocked: boolean;
   actionRef?: React.MutableRefObject<OnAction | undefined>;
+  getSectionEditOptions?: () => SavedSectionEditOptions;
 }): React.ReactElement => {
   const getPuck = useGetPuck();
   const sections = useContext(SavedSectionsContext)?.sections;
@@ -107,25 +120,139 @@ export const SavedSectionEditor = ({
     sections?.length ? puck.appState.ui.previewMode : undefined
   );
   const enabled = !!sections?.length && !blocked && previewMode === "edit";
+  const [draft, setDraft] =
+    useState<
+      Omit<
+        React.ComponentProps<typeof SavedSectionEditSession>,
+        "onClose" | "sessionRef"
+      >
+    >();
+  const draftSession = useRef<ReturnType<typeof useGetPuck>>();
+  const [routeShortcuts, setRouteShortcuts] = useState(false);
+  const handleShortcuts = (event: React.KeyboardEvent): void => {
+    if (!routeShortcuts) {
+      return;
+    }
+    // Puck keeps global shortcuts for the last editor it mounted. Route them
+    // here so the page and the draft each use their own actions and history.
+    const key = event.key.toLowerCase();
+    const command = (event.metaKey || event.ctrlKey) && !event.altKey;
+    const history = command && (key === "z" || key === "y");
+    const preview = command && !event.shiftKey && key === "i";
+    const remove =
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.shiftKey &&
+      (key === "delete" || key === "backspace");
+    if (!history && !preview && !remove) {
+      return;
+    }
+    event.stopPropagation();
+    const target = event.target as Element;
+    if (
+      event.defaultPrevented ||
+      target.closest?.(
+        "input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='textbox'], [role='combobox']"
+      )
+    ) {
+      return;
+    }
+    const session = draft ? draftSession.current?.() : getPuck();
+    if (!session) {
+      return;
+    }
+    if (history) {
+      event.preventDefault();
+      if (key === "y" || event.shiftKey) {
+        session.history.forward();
+      } else {
+        session.history.back();
+      }
+    } else if (preview && !draft) {
+      event.preventDefault();
+      session.dispatch({
+        type: "setUi",
+        ui: {
+          previewMode:
+            session.appState.ui.previewMode === "edit" ? "interactive" : "edit",
+        },
+      });
+    } else if (remove) {
+      const { selectedItem, appState, getPermissions, dispatch } = session;
+      const selector = appState.ui.itemSelector;
+      if (
+        selector?.zone &&
+        selectedItem &&
+        (!draft ||
+          selectedItem.props.id !== draft.section.component.props.id) &&
+        !document.querySelector(
+          '[role="dialog"]:not([data-saved-section-edit]), [role="alertdialog"]'
+        ) &&
+        getPermissions({ item: selectedItem }).delete
+      ) {
+        event.preventDefault();
+        dispatch({
+          type: "remove",
+          zone: selector.zone,
+          index: selector.index,
+        });
+      }
+    }
+  };
   const active = useRef({ enabled, sections, streamDocument });
   active.current = { enabled, sections, streamDocument };
+  const histories = usePuck((puck) =>
+    actionRef ? puck.history.histories : undefined
+  );
+  const rejectedDrop = useRef<{
+    data: Data;
+    history: ReturnType<ReturnType<typeof useGetPuck>>["history"];
+  }>();
 
+  React.useLayoutEffect((): void => {
+    const rejected = rejectedDrop.current;
+    if (!rejected || histories?.at(-1)?.state.data !== rejected.data) {
+      return;
+    }
+    rejectedDrop.current = undefined;
+    const { appState, dispatch, history } = getPuck();
+    history.setHistories(rejected.history.histories);
+    if (rejected.history.hasFuture) {
+      history.setHistoryIndex(rejected.history.index);
+    }
+    dispatch({ type: "setUi", ui: appState.ui });
+  }, [histories, getPuck]);
+
+  const canEditSection = useCallback(
+    (section: SavedSection): boolean => {
+      const { appState, config } = getPuck();
+      const destination = getSavedSectionDestination(
+        appState.data,
+        config,
+        section.component
+      );
+      return (
+        active.current.enabled &&
+        !!destination &&
+        isSavedSectionCompatible(section.component, config, destination)
+      );
+    },
+    [getPuck]
+  );
   const getSavedSectionType = useCallback(
     (section: SavedSection): string | undefined => {
-      const { appState, config, getPermissions } = getPuck();
-      const destination = getSavedSectionDestination(appState.data, config);
+      const { config, getPermissions } = getPuck();
       const type = getSavedSectionDrawerType(section);
       if (
-        active.current.enabled &&
-        destination &&
         Object.hasOwn(config.components, type) &&
         getPermissions({ type: section.component.type }).insert &&
-        isSavedSectionCompatible(section.component, config, destination)
+        canEditSection(section)
       ) {
         return type;
       }
     },
-    [getPuck]
+    [canEditSection, getPuck]
   );
   const isStructureFixed = useCallback(
     (componentId: string): boolean => {
@@ -143,10 +270,13 @@ export const SavedSectionEditor = ({
     }
     let mounted = true;
     actionRef.current = (action, after, before): void => {
+      const isDrawerInsert =
+        action.type === "insert" &&
+        isSavedSectionDrawerType(action.componentType);
       if (
         action.type === "move" ||
         action.type === "reorder" ||
-        action.type === "insert" ||
+        (action.type === "insert" && !isDrawerInsert) ||
         action.type === "remove" ||
         action.type === "duplicate"
       ) {
@@ -185,10 +315,7 @@ export const SavedSectionEditor = ({
           return;
         }
       }
-      if (
-        action.type !== "insert" ||
-        !isSavedSectionDrawerType(action.componentType)
-      ) {
+      if (!isDrawerInsert || action.type !== "insert") {
         return;
       }
       // Puck calls onAction before publishing the insertion and setting its selection.
@@ -196,8 +323,14 @@ export const SavedSectionEditor = ({
         if (!mounted || !action.id) {
           return;
         }
-        const { appState, config, dispatch, getItemById, getSelectorForId } =
-          getPuck();
+        const {
+          appState,
+          config,
+          dispatch,
+          getItemById,
+          getSelectorForId,
+          history,
+        } = getPuck();
         const drawerItem = getSelectorForId(action.id);
         if (
           !drawerItem ||
@@ -210,7 +343,9 @@ export const SavedSectionEditor = ({
           (entry): boolean =>
             getSavedSectionDrawerType(entry) === action.componentType
         );
-        const destination = getSavedSectionDestination(before.data, config);
+        const destination =
+          section &&
+          getSavedSectionDestination(before.data, config, section.component);
         const index = action.destinationIndex;
         const targetStreamDocument = active.current.streamDocument;
         try {
@@ -293,16 +428,42 @@ export const SavedSectionEditor = ({
               console.error("Cannot resolve the saved section.", error);
             });
         } catch {
+          // Replace Puck's pending drawer history with the restored page. Drop the
+          // replacement entry after it records, unless it contains a pending edit.
+          const skipHistory = isDeepEqual(
+            history.histories[history.index]?.state.data,
+            before.data
+          );
+          const occupiedIndex = destination?.occupiedIndex;
           dispatch({
             type: "set",
             state: buildPuckHistoryState(before.data, {
               ...appState.ui,
-              itemSelector: before.ui.itemSelector,
+              ...(occupiedIndex !== undefined && destination
+                ? {
+                    // The outline can reveal a landmark even when its canvas content is hidden.
+                    plugin: { ...appState.ui.plugin, current: "outline" },
+                    leftSideBarVisible: true,
+                    itemSelector: {
+                      zone: destination.zone,
+                      index: occupiedIndex,
+                    },
+                  }
+                : { itemSelector: before.ui.itemSelector }),
+              isDragging: false,
             }),
             recordHistory: true,
           });
+          rejectedDrop.current = skipHistory
+            ? { data: getPuck().appState.data, history }
+            : undefined;
           toast.error(
-            pt("failedToInsertSavedSection", "Cannot insert this section.")
+            occupiedIndex !== undefined
+              ? pt(
+                  "savedSectionPositionOccupied",
+                  "Remove the existing header or footer before adding another."
+                )
+              : pt("failedToInsertSavedSection", "Cannot insert this section.")
           );
         }
       });
@@ -320,12 +481,39 @@ export const SavedSectionEditor = ({
     <SavedSectionEditorContext.Provider
       value={{
         getSavedSectionType,
+        canEditSection,
+        editSection: getSectionEditOptions
+          ? (section, trigger): void => {
+              if (!canEditSection(section)) {
+                return;
+              }
+              const { appState } = getPuck();
+              setRouteShortcuts(true);
+              setDraft({
+                options: getSectionEditOptions(),
+                section,
+                trigger,
+                page: appState.data,
+                viewports: appState.ui.viewports,
+                streamDocument,
+              });
+            }
+          : undefined,
         isStructureFixed,
         advancedOptions,
         setAdvancedOptions,
       }}
     >
-      {children}
+      <div style={{ display: "contents" }} onKeyDown={handleShortcuts}>
+        {children}
+        {draft && (
+          <SavedSectionEditSession
+            {...draft}
+            sessionRef={draftSession}
+            onClose={(): void => setDraft(undefined)}
+          />
+        )}
+      </div>
     </SavedSectionEditorContext.Provider>
   );
 };
