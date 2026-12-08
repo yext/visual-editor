@@ -1,11 +1,5 @@
 import React from "react";
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { TemplateMetadataContext } from "../../internal/hooks/useMessageReceivers.ts";
 import { type TemplateMetadata } from "../../internal/types/templateMetadata.ts";
@@ -200,29 +194,34 @@ describe("StyledButtonField", () => {
     expect(styleOptionLabels).toEqual(["Default", "Normal"]);
   });
 
-  it("resets invalid font weight and font style values in a single update", async () => {
-    const { onChange } = renderField(
-      styledButtonValue({
-        fontFamily: "'No Italic', 'No Italic Fallback', serif",
-        fontWeight: "700",
-        fontStyle: "italic",
-        textTransform: "uppercase",
-        borderRadius: "4px",
-        letterSpacing: "0.025em",
-      })
-    );
-
-    await waitFor(() => {
-      expect(onChange).toHaveBeenCalledWith({
-        fontFamily: "'No Italic', 'No Italic Fallback', serif",
-        fontSize: "default",
-        fontWeight: "default",
-        fontStyle: "default",
-        textTransform: "uppercase",
-        borderRadius: "4px",
-        letterSpacing: "0.025em",
-      });
+  it("normalizes unsupported saved typography in one update when the user edits it", () => {
+    const savedStyles = styledButtonValue({
+      fontFamily: "'No Italic', 'No Italic Fallback', serif",
+      fontWeight: "700",
+      fontStyle: "italic",
+      textTransform: "uppercase",
+      borderRadius: "4px",
+      letterSpacing: "0.025em",
     });
-    expect(onChange).toHaveBeenCalledTimes(1);
+    const { onChange } = renderField(savedStyles);
+
+    const fontWeightSelect = screen.getByDisplayValue("Bold (700)");
+    const fontStyleSelect = screen.getByDisplayValue("Italic");
+    expect(
+      within(fontWeightSelect).getByRole("option", { name: "Bold (700)" })
+    ).toHaveProperty("disabled", true);
+    expect(
+      within(fontStyleSelect).getByRole("option", { name: "Italic" })
+    ).toHaveProperty("disabled", true);
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText("Uppercase"));
+    fireEvent.click(screen.getByText("Lowercase"));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      ...savedStyles,
+      fontWeight: "default",
+      fontStyle: "default",
+      textTransform: "lowercase",
+    });
   });
 });

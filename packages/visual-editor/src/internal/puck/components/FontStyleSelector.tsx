@@ -1,26 +1,20 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo } from "react";
 import { FieldLabel } from "@puckeditor/core";
-import { StyleSelectOption } from "../../../utils/themeResolver.ts";
 import {
   PUCK_PREVIEW_IFRAME_ID,
   THEME_STYLE_TAG_ID,
 } from "../../../utils/applyTheme.ts";
 import "../ui/puck.css";
+import {
+  useFontSelectOptions,
+  type FontSelectOption,
+} from "./FontWeightSelector.tsx";
 
 type FontStyleSelectorProps = {
   label: string;
-  options: StyleSelectOption[] | (() => StyleSelectOption[]);
+  options: FontSelectOption[] | (() => FontSelectOption[]);
   value: string;
   onChange: (value: string) => void;
-};
-
-const resolveOptions = (
-  options: StyleSelectOption[] | (() => StyleSelectOption[])
-) => {
-  if (typeof options === "function") {
-    return options();
-  }
-  return options;
 };
 
 export const FontStyleSelector = ({
@@ -29,13 +23,7 @@ export const FontStyleSelector = ({
   value,
   options,
 }: FontStyleSelectorProps) => {
-  const [availableOptions, setAvailableOptions] = useState<StyleSelectOption[]>(
-    () => resolveOptions(options)
-  );
-
-  const updateOptions = useCallback(() => {
-    setAvailableOptions(resolveOptions(options));
-  }, [options]);
+  const { availableOptions, updateOptions } = useFontSelectOptions(options);
 
   useEffect(() => {
     if (!availableOptions.length) {
@@ -49,6 +37,10 @@ export const FontStyleSelector = ({
   }, [availableOptions, onChange, value]);
 
   useEffect(() => {
+    if (!updateOptions) {
+      return;
+    }
+
     let styleObserver: MutationObserver | null = null;
     let iframeObserver: MutationObserver | null = null;
 
@@ -62,12 +54,13 @@ export const FontStyleSelector = ({
         THEME_STYLE_TAG_ID
       ) as HTMLStyleElement | null;
 
-      if (styleTag) {
+      if (styleTag || !iframeObserver) {
         updateOptions();
+      }
+
+      if (styleTag) {
         styleObserver?.disconnect();
-        styleObserver = new MutationObserver(() => {
-          updateOptions();
-        });
+        styleObserver = new MutationObserver(updateOptions);
         styleObserver.observe(styleTag, {
           childList: true,
           subtree: true,
@@ -105,7 +98,11 @@ export const FontStyleSelector = ({
         onChange={(event) => onChange(event.target.value)}
       >
         {availableOptions.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option
+            key={option.value}
+            value={option.value}
+            disabled={option.disabled}
+          >
             {option.label}
           </option>
         ))}

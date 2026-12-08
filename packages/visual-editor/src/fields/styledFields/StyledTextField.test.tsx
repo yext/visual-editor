@@ -1,12 +1,12 @@
-import React from "react";
+import React, { Profiler } from "react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FontStyleSelector } from "../../internal/puck/components/FontStyleSelector.tsx";
+import { FontWeightSelector } from "../../internal/puck/components/FontWeightSelector.tsx";
 import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+  PUCK_PREVIEW_IFRAME_ID,
+  THEME_STYLE_TAG_ID,
+} from "../../utils/applyTheme.ts";
 import { TemplateMetadataContext } from "../../internal/hooks/useMessageReceivers.ts";
 import { type TemplateMetadata } from "../../internal/types/templateMetadata.ts";
 import { YextAutoField } from "../YextAutoField.tsx";
@@ -178,25 +178,133 @@ describe("StyledTextField", () => {
     expect(styleOptionLabels).toEqual(["Default", "Normal"]);
   });
 
-  it("resets invalid font weight and font style values in a single update", async () => {
-    const { onChange } = renderField(
-      styledTextValue({
-        fontFamily: "'No Italic', 'No Italic Fallback', serif",
-        fontWeight: "700",
-        fontStyle: "italic",
-        textTransform: "uppercase",
-      })
+  it("resets a nested unavailable weight directly to Default without writing on render", () => {
+    const onChange = vi.fn();
+    const savedStyles = styledTextValue({
+      fontFamily: "inherit",
+      fontWeight: "inherit",
+      fontStyle: "normal",
+    });
+
+    render(
+      <TemplateMetadataContext.Provider value={templateMetadata}>
+        <YextAutoField
+          field={{
+            type: "object",
+            objectFields: {
+              description: {
+                type: "object",
+                objectFields: { styles: field },
+              },
+            },
+          }}
+          id="experience-card-styles"
+          onChange={onChange}
+          value={{ description: { styles: savedStyles } }}
+        />
+      </TemplateMetadataContext.Provider>
     );
 
-    await waitFor(() => {
-      expect(onChange).toHaveBeenCalledWith({
-        fontFamily: "'No Italic', 'No Italic Fallback', serif",
-        fontWeight: "default",
-        fontStyle: "default",
-        fontSize: "default",
-        textTransform: "uppercase",
-      });
+    const fontWeightSelect = screen.getByDisplayValue("inherit");
+    expect(
+      within(fontWeightSelect).getByRole("option", { name: "inherit" })
+    ).toHaveProperty("disabled", true);
+    expect(
+      within(fontWeightSelect).getByRole("option", { name: "Default" })
+    ).toHaveProperty("selected", false);
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.change(fontWeightSelect, { target: { value: "default" } });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({
+      description: { styles: { ...savedStyles, fontWeight: "default" } },
     });
-    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe.each([
+  { Selector: FontWeightSelector, name: "FontWeightSelector" },
+  { Selector: FontStyleSelector, name: "FontStyleSelector" },
+])("$name", ({ Selector }) => {
+  let iframe: HTMLIFrameElement;
+  let style: HTMLStyleElement;
+
+  beforeEach(() => {
+    iframe = document.createElement("iframe");
+    iframe.id = PUCK_PREVIEW_IFRAME_ID;
+    document.body.appendChild(iframe);
+
+    style = iframe.contentDocument!.createElement("style");
+    style.id = THEME_STYLE_TAG_ID;
+    style.textContent = ":root { --font-option: default; }";
+    iframe.contentDocument!.head.appendChild(style);
+  });
+
+  afterEach(() => {
+    iframe.remove();
+  });
+
+  it("uses array options directly, including freshly allocated equivalents", () => {
+    const onRender = vi.fn();
+    const onChange = vi.fn();
+    const renderSelector = (label: string) => (
+      <Profiler id="selector" onRender={onRender}>
+        <Selector
+          label="Font"
+          options={[{ value: "default", label }]}
+          value="default"
+          onChange={onChange}
+        />
+      </Profiler>
+    );
+    const { container, rerender } = render(renderSelector("Default"));
+
+    onRender.mockClear();
+    rerender(renderSelector("Default"));
+    expect(onRender).toHaveBeenCalledTimes(1);
+
+    onRender.mockClear();
+    rerender(renderSelector("Inherited"));
+    expect(onRender).toHaveBeenCalledTimes(1);
+    expect(
+      within(container).getByRole("option", { name: "Inherited" })
+    ).toBeTruthy();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("skips equivalent options and updates when the preview theme CSS changes", async () => {
+    const onRender = vi.fn();
+    const onChange = vi.fn();
+    const getOptions = vi.fn(() => {
+      const rule = style.sheet!.cssRules[0] as CSSStyleRule;
+      const value = rule.style.getPropertyValue("--font-option").trim();
+      return [{ value, label: value }];
+    });
+    const { container } = render(
+      <Profiler id="selector" onRender={onRender}>
+        <Selector
+          label="Font"
+          options={getOptions}
+          value="default"
+          onChange={onChange}
+        />
+      </Profiler>
+    );
+
+    getOptions.mockClear();
+    onRender.mockClear();
+    await act(async () => {
+      style.textContent = ":root { --font-option: default; color: red; }";
+    });
+    expect(getOptions).toHaveBeenCalled();
+    expect(onRender).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+
+    await act(async () => {
+      style.textContent = ":root { --font-option: custom; }";
+    });
+    expect(
+      within(container).getByRole("option", { name: "custom" })
+    ).toBeTruthy();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("custom");
   });
 });
