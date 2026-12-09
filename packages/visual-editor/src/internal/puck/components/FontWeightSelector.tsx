@@ -1,27 +1,45 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { FieldLabel } from "@puckeditor/core";
-import { StyleSelectOption } from "../../../utils/themeResolver.ts";
+import { isDeepEqual } from "../../../utils/deepEqual.ts";
+import type { StyleSelectOption } from "../../../utils/themeResolver.ts";
 import {
   PUCK_PREVIEW_IFRAME_ID,
   THEME_STYLE_TAG_ID,
 } from "../../../utils/applyTheme.ts";
 import "../ui/puck.css";
 
+export type FontSelectOption = StyleSelectOption & { disabled?: boolean };
+
 type FontWeightSelectorProps = {
   label: string;
-  options: StyleSelectOption[] | (() => StyleSelectOption[]);
+  options: FontSelectOption[] | (() => FontSelectOption[]);
   value: string;
   onChange: (value: any) => void;
 };
 
-const resolveOptions = (
-  options: StyleSelectOption[] | (() => StyleSelectOption[])
+export const useFontSelectOptions = (
+  options: FontSelectOption[] | (() => FontSelectOption[])
 ) => {
-  // Allow options to be a function so we can re-evaluate against the latest theme CSS.
-  if (typeof options === "function") {
-    return options();
-  }
-  return options;
+  const getOptions = typeof options === "function" ? options : undefined;
+  const [dynamicOptions, setDynamicOptions] = useState(
+    () => getOptions?.() ?? []
+  );
+
+  const updateOptions = useCallback(() => {
+    if (!getOptions) {
+      return;
+    }
+
+    const nextOptions = getOptions();
+    setDynamicOptions((previousOptions) =>
+      isDeepEqual(previousOptions, nextOptions) ? previousOptions : nextOptions
+    );
+  }, [getOptions]);
+
+  return {
+    availableOptions: typeof options === "function" ? dynamicOptions : options,
+    updateOptions: getOptions ? updateOptions : undefined,
+  };
 };
 
 export const FontWeightSelector = ({
@@ -30,13 +48,7 @@ export const FontWeightSelector = ({
   value,
   options,
 }: FontWeightSelectorProps) => {
-  const [availableOptions, setAvailableOptions] = useState<StyleSelectOption[]>(
-    () => resolveOptions(options)
-  );
-
-  const updateOptions = useCallback(() => {
-    setAvailableOptions(resolveOptions(options));
-  }, [options]);
+  const { availableOptions, updateOptions } = useFontSelectOptions(options);
 
   useEffect(() => {
     if (!availableOptions.length) {
@@ -51,6 +63,10 @@ export const FontWeightSelector = ({
   }, [availableOptions, onChange, value]);
 
   useEffect(() => {
+    if (!updateOptions) {
+      return;
+    }
+
     let styleObserver: MutationObserver | null = null;
     let iframeObserver: MutationObserver | null = null;
 
@@ -62,13 +78,13 @@ export const FontWeightSelector = ({
         THEME_STYLE_TAG_ID
       ) as HTMLStyleElement | null;
 
-      if (styleTag) {
-        // Recompute available weights whenever the preview iframe's theme CSS changes.
+      if (styleTag || !iframeObserver) {
         updateOptions();
+      }
+
+      if (styleTag) {
         styleObserver?.disconnect();
-        styleObserver = new MutationObserver(() => {
-          updateOptions();
-        });
+        styleObserver = new MutationObserver(updateOptions);
         styleObserver.observe(styleTag, {
           childList: true,
           subtree: true,
@@ -107,7 +123,11 @@ export const FontWeightSelector = ({
         onChange={(event) => onChange(event.target.value)}
       >
         {availableOptions.map((option) => (
-          <option key={option.value} value={option.value}>
+          <option
+            key={option.value}
+            value={option.value}
+            disabled={option.disabled}
+          >
             {option.label}
           </option>
         ))}

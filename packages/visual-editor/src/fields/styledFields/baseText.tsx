@@ -6,14 +6,19 @@ import {
   constructFontSelectOptions,
   defaultFonts,
   FontRegistry,
+  getFontStyleOptions,
   getFontStyleOptionsForFontFamily,
+  getFontWeightOptions,
   getFontWeightOptionsForFontFamily,
 } from "../../utils/fonts/visualEditorFonts.ts";
 import { useTemplateMetadata } from "../../internal/hooks/useMessageReceivers.ts";
 import { ThemeOptions } from "../../utils/themeConfigOptions.ts";
 import { FontSelector } from "../../internal/puck/components/FontSelector.tsx";
 import { Combobox } from "../../internal/puck/ui/Combobox.tsx";
-import { FontWeightSelector } from "../../internal/puck/components/FontWeightSelector.tsx";
+import {
+  FontWeightSelector,
+  type FontSelectOption,
+} from "../../internal/puck/components/FontWeightSelector.tsx";
 import { FontStyleSelector } from "../../internal/puck/components/FontStyleSelector.tsx";
 
 /**
@@ -62,6 +67,30 @@ export const withDefaultOption = (options: StyleSelectOption[]) => [
   ...options,
 ];
 
+const getTypographySelectOptions = (
+  options: StyleSelectOption[],
+  savedValue: string,
+  allOptions: StyleSelectOption[]
+): FontSelectOption[] => {
+  const translatedOptions = withDefaultOption(
+    options.map((option) => ({ ...option, label: pt(option.label) }))
+  );
+  const value = savedValue ?? "";
+  if (translatedOptions.some((option) => option.value === value)) {
+    return translatedOptions;
+  }
+
+  const savedOption = allOptions.find((option) => option.value === value);
+  return [
+    {
+      value,
+      label: savedOption ? pt(savedOption.label) : value,
+      disabled: true,
+    },
+    ...translatedOptions,
+  ];
+};
+
 /**
  * Validates and corrects font weight and style values based on the currently selected font family.
  * Font weight and style options depend heavily on the selected font family; this ensures unsupported
@@ -102,7 +131,7 @@ const correctTypographyValues = <T extends BaseTextStyles>(
  *
  * @param currentValue - The current state of the typography properties.
  * @param onChange - Callback function triggered when a typography property is updated and validated.
- * @returns An object containing the derived options, the validated current value, and an update handler.
+ * @returns An object containing the derived options and an update handler.
  */
 export function useTypographyOptions<T extends BaseTextStyles>(
   currentValue: T,
@@ -130,27 +159,16 @@ export function useTypographyOptions<T extends BaseTextStyles>(
     { fontList }
   );
 
-  const translatedFontWeightOptions = withDefaultOption(
-    fontWeightOptions.map((option) => ({ ...option, label: pt(option.label) }))
-  );
-  const translatedFontStyleOptions = withDefaultOption(
-    fontStyleOptions.map((option) => ({ ...option, label: pt(option.label) }))
-  );
-
-  const correctedValue = correctTypographyValues(
-    currentValue,
+  const translatedFontWeightOptions = getTypographySelectOptions(
     fontWeightOptions,
-    fontStyleOptions
+    currentValue.fontWeight,
+    getFontWeightOptions({})
   );
-
-  React.useEffect(() => {
-    if (
-      correctedValue.fontWeight !== currentValue.fontWeight ||
-      correctedValue.fontStyle !== currentValue.fontStyle
-    ) {
-      onChange(correctedValue);
-    }
-  }, [correctedValue, currentValue, onChange]);
+  const translatedFontStyleOptions = getTypographySelectOptions(
+    fontStyleOptions,
+    currentValue.fontStyle,
+    getFontStyleOptions({})
+  );
 
   const updateValue = <Key extends keyof T>(key: Key, nextValue: T[Key]) => {
     const nextStyledValue = { ...currentValue, [key]: nextValue };
@@ -178,7 +196,6 @@ export function useTypographyOptions<T extends BaseTextStyles>(
     textTransformOptions,
     translatedFontWeightOptions,
     translatedFontStyleOptions,
-    correctedValue,
     updateValue,
   };
 }
@@ -205,7 +222,6 @@ export function BaseTypographyFields<T extends BaseTextStyles>({
     textTransformOptions,
     translatedFontWeightOptions,
     translatedFontStyleOptions,
-    correctedValue,
     updateValue,
   } = typographyOptions;
 
@@ -232,13 +248,13 @@ export function BaseTypographyFields<T extends BaseTextStyles>({
       <FontWeightSelector
         label={pt("theme.fontWeight.fontWeight", "Font Weight")}
         options={translatedFontWeightOptions}
-        value={correctedValue.fontWeight}
+        value={currentValue.fontWeight ?? ""}
         onChange={(nextValue) => updateValue("fontWeight", nextValue)}
       />
       <FontStyleSelector
         label={pt("fields.fontStyle", "Font Style")}
         options={translatedFontStyleOptions}
-        value={correctedValue.fontStyle}
+        value={currentValue.fontStyle ?? ""}
         onChange={(nextValue) =>
           updateValue("fontStyle", nextValue as T["fontStyle"])
         }

@@ -197,6 +197,14 @@ select.puck-select:dir(rtl) {
   background-position: 12px calc(50% + 3px);
 }
 
+select.puck-select:has(> option:checked:disabled) {
+  color: var(--puck-color-grey-04);
+}
+
+select.puck-select:has(> option:checked:disabled) > option:enabled {
+  color: CanvasText;
+}
+
 .puck-select:hover {
   background-color: var(--puck-color-azure-12);
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' fill='%235a5a5a'><polygon points='0,0 100,0 50,50'/></svg>");
