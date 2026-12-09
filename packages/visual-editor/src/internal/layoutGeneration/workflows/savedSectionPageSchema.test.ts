@@ -19,7 +19,10 @@ import { applyFullPageUpdateStep } from "./fullPageUpdate/applyFullPageUpdateSte
 import type { FullPageUpdateStep } from "./fullPageUpdate/contracts.ts";
 import { runFullPageUpdate } from "./fullPageUpdate/runFullPageUpdate.ts";
 import { getSavedSectionFields } from "./savedSectionFields.ts";
-import { compileSavedSectionPage } from "./savedSectionPageSchema.ts";
+import {
+  compileSavedSectionPage,
+  getCompatibleSavedSections,
+} from "./savedSectionPageSchema.ts";
 
 const render = () => createElement("div");
 const config: Config & {
@@ -602,4 +605,21 @@ it("suppresses starter placeholder copy when a binding is cleared", () => {
     "paragraph",
   ]);
   expect(paragraph.props.data.constantValue.defaultValue).toBe("");
+});
+
+it("when a component cannot be inserted, then page generation excludes its saved section", (): void => {
+  expect(
+    getCompatibleSavedSections(
+      {
+        config: {
+          components: {
+            ...config.components,
+            Box: { ...config.components.Box, permissions: { insert: false } },
+          },
+        },
+        sections: [section],
+      },
+      blank
+    )
+  ).toEqual([]);
 });

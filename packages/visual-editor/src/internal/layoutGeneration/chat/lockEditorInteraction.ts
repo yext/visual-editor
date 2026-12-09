@@ -37,8 +37,16 @@ const blockedEvents = [
   "keyup",
 ];
 
-/** Block editor mutations in the page and Puck's iframe while allowing scrolling. */
-export const lockEditorInteraction = (frame: HTMLElement) => {
+/** Block editor mutations in the page and Puck's iframe. Pass false to block chat controls too. */
+export const lockEditorInteraction = (
+  frame: HTMLElement,
+  allowInteraction?:
+    | {
+        selector: string;
+        onEscape: () => void;
+      }
+    | false
+) => {
   const cleanups: (() => void)[] = [];
   const documents = new Set<Document>();
   const install = (doc: Document, embedded: boolean) => {
@@ -47,11 +55,12 @@ export const lockEditorInteraction = (frame: HTMLElement) => {
     }
     documents.add(doc);
     const view = doc.defaultView;
-    const isChatInteraction = (event: Event) => {
-      if (embedded) return false;
+    const isAllowedInteraction = (event: Event): boolean => {
+      if (embedded || allowInteraction === false) return false;
       const target = event.target as Element | null;
       if (!target?.closest || !frame.contains(target)) return false;
       return (
+        !!(allowInteraction && target.closest(allowInteraction.selector)) ||
         !!target.closest("[data-local-editor-chat]") ||
         !!target.closest("nav")?.querySelector("[data-local-editor-chat-rail]")
       );
@@ -62,7 +71,7 @@ export const lockEditorInteraction = (frame: HTMLElement) => {
         "nodeType" in event.target &&
         frame.contains(event.target as Node));
     const stop = (event: Event) => {
-      if (!inside(event) || isChatInteraction(event)) {
+      if (!inside(event) || isAllowedInteraction(event)) {
         return;
       }
       // Preserve native panning while blocking editor gesture handlers.
@@ -102,13 +111,19 @@ export const lockEditorInteraction = (frame: HTMLElement) => {
       event.stopImmediatePropagation();
     };
     const keydown = (event: KeyboardEvent) => {
+      if (allowInteraction && inside(event) && event.key === "Escape") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        allowInteraction.onEscape();
+        return;
+      }
       const history =
         (event.ctrlKey || event.metaKey) &&
         ["z", "y"].includes(event.key.toLowerCase());
       if (history) {
         event.preventDefault();
         event.stopImmediatePropagation();
-      } else if (inside(event) && !isChatInteraction(event)) {
+      } else if (inside(event) && !isAllowedInteraction(event)) {
         const target = event.target as HTMLElement;
         const editable = target.closest?.(
           "input, textarea, select, [contenteditable]:not([contenteditable='false']), [role='spinbutton'], [role='slider']"

@@ -32,6 +32,11 @@ it("when saved sections are registered, then the body admits the same types as t
       component: { type: "Box", props: { id: "box" } },
     },
     {
+      id: "footer",
+      name: "Footer",
+      component: { type: "Box", props: { id: "footer", as: "footer" } },
+    },
+    {
       id: "text",
       name: "Saved text",
       component: { type: "Text", props: { id: "text" } },

@@ -36,11 +36,13 @@ const pageData = ({ content }: Content): Data =>
 export const getCompatibleSavedSections = (
   { config, sections }: SavedSectionCatalog,
   data: Content
-) => {
+): SavedSection[] => {
   const destination = getSavedSectionDestination(pageData(data), config);
   return destination
-    ? sections.filter(({ component }) =>
-        isSavedSectionCompatible(component, config, destination)
+    ? sections.filter(
+        ({ component }): boolean =>
+          isSavedSectionCompatible(component, config, destination) &&
+          config.components[component.type].permissions?.insert !== false
       )
     : [];
 };

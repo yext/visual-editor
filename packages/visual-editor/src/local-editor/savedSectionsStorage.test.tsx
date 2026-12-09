@@ -133,7 +133,7 @@ it("when writing fails then the error reaches the caller and the list stays empt
   expect(result.current.sections).toEqual([]);
 });
 
-it("when a section is deleted then only its record for this route is removed", (): void => {
+it("when a section is deleted then only its record for this route is removed", async (): Promise<void> => {
   const { result, unmount } = renderHook(useSavedSections, { wrapper });
   act((): void => {
     result.current.saveSection("Section", { type: "Box", props: { id: "a" } });
@@ -143,7 +143,7 @@ it("when a section is deleted then only its record for this route is removed", (
   const otherRouteKey = `visual-editor.local-editor.saved-sections.v1:%2Fother:${deleted.id}`;
   window.localStorage.setItem(otherRouteKey, JSON.stringify(deleted));
 
-  act((): void => result.current.deleteSection(deleted.id));
+  await act(() => result.current.deleteSection(deleted.id));
 
   expect(result.current.sections).toEqual([kept]);
   expect(
@@ -159,7 +159,7 @@ it("when a section is deleted then only its record for this route is removed", (
   ).toEqual([kept]);
 });
 
-it("when deletion fails then the error reaches the caller and the record stays in the list", (): void => {
+it("when deletion fails then the error reaches the caller and the record stays in the list", async (): Promise<void> => {
   const { result } = renderHook(useSavedSections, { wrapper });
   act((): void =>
     result.current.saveSection("Section", { type: "Box", props: { id: "box" } })
@@ -170,7 +170,7 @@ it("when deletion fails then the error reaches the caller and the record stays i
     throw error;
   });
 
-  expect((): void => result.current.deleteSection(section.id)).toThrow(
+  await expect(result.current.deleteSection(section.id)).rejects.toThrow(
     expect.objectContaining({ name: error.name, message: error.message })
   );
   expect(result.current.sections).toEqual([section]);
@@ -179,9 +179,10 @@ it("when deletion fails then the error reaches the caller and the record stays i
   );
 });
 
-it("when a brand layout opens then eligible sections are saved once across page groups", (): void => {
+it("when a brand layout opens then eligible sections are saved once across page groups", async (): Promise<void> => {
   const config: Config = {
     components: {
+      ExpandedFooter: { render: (): React.ReactElement => <></> },
       Box: {
         fields: { content: { type: "slot" } },
         render: (): React.ReactElement => <></>,
@@ -226,6 +227,10 @@ it("when a brand layout opens then eligible sections are saved once across page 
           ],
         },
       },
+      {
+        type: "ExpandedFooter",
+        props: { id: "footer", generatedSectionName: "Footer" },
+      },
     ],
   };
   const brand = ({
@@ -254,7 +259,9 @@ it("when a brand layout opens then eligible sections are saved once across page 
   vi.spyOn(console, "error").mockImplementation((): void => {});
   const first = renderHook(useSavedSections, { wrapper: brand });
   expect(first.result.current.sections.map(({ name }) => name)).toEqual([
+    "Header",
     "Store details",
+    "Footer",
     "FAQs",
   ]);
   const records = first.result.current.sections;
@@ -263,44 +270,134 @@ it("when a brand layout opens then eligible sections are saved once across page 
 
   const retry = renderHook(useSavedSections, { wrapper: brand });
   expect(retry.result.current.sections).toEqual(records);
-  act((): void => retry.result.current.deleteSection(records[0].id));
+  await act(() => retry.result.current.deleteSection(records[0].id));
   retry.unmount();
 
   const otherGroup = renderHook(useSavedSections, { wrapper });
-  expect(otherGroup.result.current.sections).toEqual([records[1]]);
+  expect(otherGroup.result.current.sections).toEqual(records.slice(1));
   otherGroup.unmount();
   expect(
     renderHook(useSavedSections, { wrapper: brand }).result.current.sections
-  ).toEqual([records[1]]);
+  ).toEqual(records.slice(1));
 });
 
-it("freezes local writes and buffers cross-tab updates until the request releases its snapshot", () => {
+it("when updating a saved section then only that record changes and stale drafts cannot write", async (): Promise<void> => {
+  const { result, unmount } = renderHook(useSavedSections, { wrapper });
+  act((): void => {
+    result.current.saveSection("Menu", {
+      type: "Box",
+      props: { id: "menu", title: "Lunch" },
+    });
+    result.current.saveSection("Footer", {
+      type: "ExpandedFooter",
+      props: { id: "footer" },
+    });
+  });
+  const [original, footer] = result.current.sections;
+  const updated = { type: "Box", props: { id: "menu", title: "Dinner" } };
+  await act(() => result.current.updateSection(original, updated));
+  const [fresh] = result.current.sections;
+  expect(result.current.sections).toEqual([
+    { ...original, component: updated },
+    footer,
+  ]);
+  expect(
+    JSON.parse(window.localStorage.getItem(`${storagePrefix}${original.id}`)!)
+  ).toEqual(fresh);
+  await expect(
+    result.current.updateSection(original, original.component)
+  ).rejects.toMatchObject({ reason: "changed" });
+
+  unmount();
+  const reopened = renderHook(useSavedSections, { wrapper });
+  expect(reopened.result.current.sections).toEqual([fresh, footer]);
+  await act(() => reopened.result.current.deleteSection(original.id));
+  await expect(
+    reopened.result.current.updateSection(fresh, original.component)
+  ).rejects.toMatchObject({ reason: "deleted" });
+  expect(reopened.result.current.sections).toEqual([footer]);
+});
+
+it("when an updated snapshot cannot be written then the existing snapshot stays available", async (): Promise<void> => {
+  const { result } = renderHook(useSavedSections, { wrapper });
+  act((): void =>
+    result.current.saveSection("Menu", { type: "Box", props: { id: "menu" } })
+  );
+  const [original] = result.current.sections;
+  const before = window.localStorage.getItem(`${storagePrefix}${original.id}`);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation((): never => {
+    throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+  });
+  await expect(
+    result.current.updateSection(original, {
+      type: "Box",
+      props: { id: "menu", title: "Dinner" },
+    })
+  ).rejects.toMatchObject({ name: "QuotaExceededError" });
+  expect(result.current.sections).toEqual([original]);
+  expect(window.localStorage.getItem(`${storagePrefix}${original.id}`)).toBe(
+    before
+  );
+});
+
+it("when generation freezes saved sections then pending writes fail and cross-tab changes wait", async (): Promise<void> => {
   const { result } = renderHook(() =>
     useSavedSectionLibrary({ routePath: "/local-editor" })
   );
   const component = { type: "Box", props: { id: "box" } };
-  act(() => result.current.value.saveSection("Original", component));
+  act((): void => result.current.value.saveSection("Original", component));
   const original = result.current.value.sections[0];
-  let snapshot!: ReturnType<typeof result.current.freeze>;
-  act(() => {
-    snapshot = result.current.freeze();
+  const originalKey = `${storagePrefix}${original.id}`;
+  let acquireLock!: () => void;
+  const lock = new Promise<void>((resolve): void => {
+    acquireLock = resolve;
   });
-  const replacement = { id: "remote", name: "Replacement", component };
-  const key = `${storagePrefix}${replacement.id}`;
-  act(() => {
-    result.current.value.deleteSection(original.id);
-    result.current.value.saveSection("Blocked", component);
-    expect(
-      window.localStorage.getItem(`${storagePrefix}${original.id}`)
-    ).not.toBeNull();
-    window.localStorage.removeItem(`${storagePrefix}${original.id}`);
-    window.localStorage.setItem(key, JSON.stringify(replacement));
-    window.dispatchEvent(new StorageEvent("storage", { key }));
+  const request = vi.fn((_key: string, change: () => void): Promise<void> =>
+    lock.then(change)
+  );
+  Object.defineProperty(window.navigator, "locks", {
+    configurable: true,
+    value: { request },
   });
-  expect(result.current.value.frozen).toBe(true);
-  expect(result.current.value.sections).toEqual([original]);
-  expect(snapshot.sections).toEqual([original]);
-  act(() => snapshot.release());
-  expect(result.current.value.frozen).toBe(false);
-  expect(result.current.value.sections).toEqual([replacement]);
+
+  try {
+    const update = result.current.value.updateSection(original, {
+      type: "Box",
+      props: { id: "box", title: "Pending update" },
+    });
+    let snapshot!: ReturnType<typeof result.current.freeze>;
+    act((): void => {
+      snapshot = result.current.freeze();
+    });
+    acquireLock();
+    await expect(update).rejects.toMatchObject({ name: "InvalidStateError" });
+    await expect(
+      result.current.value.deleteSection(original.id)
+    ).rejects.toMatchObject({ name: "InvalidStateError" });
+    act((): void => result.current.value.saveSection("Blocked", component));
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      originalKey,
+      expect.any(Function)
+    );
+    expect(window.localStorage.getItem(originalKey)).toBe(
+      JSON.stringify(original)
+    );
+    expect(Object.keys(window.localStorage)).toEqual([originalKey]);
+
+    const replacement = { id: "remote", name: "Replacement", component };
+    const key = `${storagePrefix}${replacement.id}`;
+    act((): void => {
+      window.localStorage.removeItem(originalKey);
+      window.localStorage.setItem(key, JSON.stringify(replacement));
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+    });
+    expect(result.current.value.frozen).toBe(true);
+    expect(result.current.value.sections).toEqual([original]);
+    expect(snapshot.sections).toEqual([original]);
+    act((): void => snapshot.release());
+    expect(result.current.value.frozen).toBe(false);
+    expect(result.current.value.sections).toEqual([replacement]);
+  } finally {
+    Reflect.deleteProperty(window.navigator, "locks");
+  }
 });

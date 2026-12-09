@@ -1,11 +1,14 @@
 import { FullPageUpdateSession } from "../workflows/fullPageUpdate/FullPageUpdateSession.ts";
 import type { FullPageUpdateStep } from "../workflows/fullPageUpdate/contracts.ts";
-import type { Data } from "@puckeditor/core";
+import type { ComponentData, Data } from "@puckeditor/core";
 import { isDeepEqual } from "../../../utils/deepEqual.ts";
+import { pt } from "../../../utils/i18n/platform.ts";
 import type { PuckGenerationCatalog } from "../../../utils/createPuckGenerationCatalog.ts";
+import { getSavedSectionRole } from "../../components/savedSectionData.ts";
 import { clonePuckResolveData } from "../../utils/clonePuckResolveData.ts";
 import { structuralEditResult } from "../workflows/edits/applyEditsToLayout.ts";
 import type {
+  SectionEditPlan,
   SectionEditResult,
   SectionEditTask,
 } from "../workflows/edits/types.ts";
@@ -43,6 +46,8 @@ export type ChatCanvasAdapter = GenerationCanvasAdapter & {
 
 /** Coordinate canvas updates: one history entry per page generation or section edit. */
 export class LayoutGenerationChatCanvas {
+  constructor(readonly savedSection?: ComponentData) {}
+
   catalog?: PuckGenerationCatalog;
   private adapter?: ChatCanvasAdapter;
   private dismissedSelectionId: string | null = null;
@@ -164,6 +169,48 @@ export class LayoutGenerationChatCanvas {
   get ready() {
     return !!this.adapter;
   }
+  /** Check an edit plan before any of its tasks can run in a saved-section draft. */
+  validatePlan(plan: SectionEditPlan): void {
+    if (!this.savedSection) {
+      return;
+    }
+    const rootId = this.savedSection.props.id;
+    this.assertSectionScope(
+      plan.globalStyleGuidance === null &&
+        plan.tasks.every(
+          (task) =>
+            task.sectionId === rootId &&
+            task.structuralOperations.every((operation) =>
+              operation.kind === "insert"
+                ? operation.collection.ownerId !== null
+                : operation.componentId !== rootId
+            )
+        )
+    );
+  }
+  private assertSectionScope(valid: boolean): void {
+    if (!valid) {
+      throw new Error(
+        pt(
+          "layoutGenerationChat.savedSectionScope",
+          "The assistant can edit this section and its children. Keep the section root and page theme in place."
+        )
+      );
+    }
+  }
+  /** Check both authored and resolved data before a scoped edit reaches history. */
+  private validateSectionDraft(data: Data): void {
+    if (!this.savedSection) {
+      return;
+    }
+    const [root] = data.content;
+    this.assertSectionScope(
+      data.content.length === 1 &&
+        root.props.id === this.savedSection.props.id &&
+        root.type === this.savedSection.type &&
+        getSavedSectionRole(root) === getSavedSectionRole(this.savedSection)
+    );
+  }
   attach(adapter: ChatCanvasAdapter) {
     this.finish();
     this.observeFullPageUpdate = false;
@@ -189,6 +236,7 @@ export class LayoutGenerationChatCanvas {
       throw new Error("The editor is not ready.");
     }
     const data = this.adapter.read();
+    this.validateSectionDraft(data);
     rejectZones(data as any);
     this.adapter.validateInitial?.(data);
     this.adapter.beginPresentation?.();
@@ -376,6 +424,7 @@ export class LayoutGenerationChatCanvas {
         rejectZones(baseline as any);
         stage = "materialize";
         const candidate = adapter.materializeSection(baseline, task, result);
+        this.validateSectionDraft(candidate);
         this.diagnose("materialized", candidate, {
           taskId: task.taskId,
           sectionId: task.sectionId,
@@ -395,6 +444,7 @@ export class LayoutGenerationChatCanvas {
         }
         stage = "preserve";
         const data = adapter.preserveSectionResolution(resolved, candidate);
+        this.validateSectionDraft(data);
         this.diagnose("preserved", data, {
           taskId: task.taskId,
           sectionId: task.sectionId,

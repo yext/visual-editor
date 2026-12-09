@@ -1,8 +1,7 @@
-import type { Config } from "@puckeditor/core";
-import type { SavedSection } from "../../components/savedSectionData.ts";
-import { getCompatibleSavedSections } from "../workflows/savedSectionPageSchema.ts";
-import { pt } from "../../../utils/i18n/platform.ts";
+import type { ComponentData, Config } from "@puckeditor/core";
 import React from "react";
+import { pt } from "../../../utils/i18n/platform.ts";
+import type { SavedSection } from "../../components/savedSectionData.ts";
 import type { IntentGenerationResult } from "../workflows/intentPageGeneration/IntentPageGenerationWorkflow.ts";
 import { runEdits } from "../workflows/edits/runEdits.ts";
 import type {
@@ -13,6 +12,7 @@ import type {
 import { isBlankGenerationPage } from "../workflows/fullPageGeneration/isBlankGenerationPage.ts";
 import { runFullPageUpdate } from "../workflows/fullPageUpdate/runFullPageUpdate.ts";
 import { runFullGeneration } from "../workflows/fullPageGeneration/runFullGeneration.ts";
+import { getCompatibleSavedSections } from "../workflows/savedSectionPageSchema.ts";
 import {
   GENERATION_CANDIDATE_MAX_CHARACTERS,
   GENERATION_ERROR_MAX_CHARACTERS,
@@ -45,6 +45,7 @@ export const useLayoutGenerationChat = (
   environment: GenerationEnvironment | null,
   layoutId: string,
   scopeKey = layoutId,
+  savedSection?: ComponentData,
   savedSectionSource?: {
     config: Config;
     scopeKey: string;
@@ -61,7 +62,9 @@ export const useLayoutGenerationChat = (
   const [isGeneratingPage, setIsGeneratingPage] = React.useState(false);
   const [isPlanningIntentPage, setIsPlanningIntentPage] = React.useState(false);
   const [error, setError] = React.useState<Error | null>(null);
-  const [canvas] = React.useState(() => new LayoutGenerationChatCanvas());
+  const [canvas] = React.useState(
+    () => new LayoutGenerationChatCanvas(savedSection)
+  );
   canvas.catalog = environment?.catalog;
 
   const ready = React.useSyncExternalStore(
@@ -176,6 +179,7 @@ export const useLayoutGenerationChat = (
   ): Promise<IntentGenerationResult> => {
     if (
       !environment ||
+      (savedSection && mode !== "chat") ||
       !prompt.trim() ||
       activeRequest.current ||
       !canvas.ready
@@ -186,11 +190,13 @@ export const useLayoutGenerationChat = (
     const isIntent = mode !== "chat";
     // Intent continuations are typed in the composer. The initial intent is automatic.
     const selectedComponentId =
-      mode === "intent" ? null : canvas.chatSelectedComponentId;
+      mode === "intent"
+        ? null
+        : (canvas.chatSelectedComponentId ?? savedSection?.props.id ?? null);
     const editorSelectionLabel = selectedComponentId
       ? canvas.selectedComponentLabel
       : null;
-    let updatingFullPage = fullPageUpdatePending.current;
+    let updatingFullPage = !savedSection && fullPageUpdatePending.current;
     fullPageUpdatePending.current = false;
     const correlationId = crypto.randomUUID();
     diagnostics.current = {
@@ -464,11 +470,13 @@ export const useLayoutGenerationChat = (
       );
     try {
       const currentData = canvas.begin();
-      const blank = isBlankGenerationPage(currentData);
       if (isIntent) {
         updatingFullPage = true;
       }
-      const fresh = !updatingFullPage && blank;
+      const fresh =
+        !savedSection &&
+        !updatingFullPage &&
+        isBlankGenerationPage(currentData);
       if (savedSectionRequest.current && !fresh && !updatingFullPage) {
         complete(
           "The page changed while generation was waiting for a reply. Start a new request."
@@ -526,7 +534,17 @@ export const useLayoutGenerationChat = (
       const turn = {
         layoutId,
         currentData,
-        messages: requestMessages,
+        messages: savedSection
+          ? [
+              ...requestMessages.slice(0, -1),
+              {
+                ...user,
+                content:
+                  "Edit only the saved section in this draft. Edit its fields or add, remove, or reorder children in allowed slots. Keep the section root, its type and placement role, and the page theme. For requests outside this scope, explain the limit without planning those changes.\n\n" +
+                  user.content,
+              },
+            ]
+          : requestMessages,
         signal: controller.signal,
         active,
         request,

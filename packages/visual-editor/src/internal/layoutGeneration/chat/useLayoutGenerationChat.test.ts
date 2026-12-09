@@ -64,15 +64,28 @@ const section = (id: string, value = "Updated"): GenerationResult =>
   }) satisfies GenerationResult;
 const setup = (
   resolve: (candidate: Data) => Promise<Data> = async (candidate) => candidate,
-  blank = false
+  blank = false,
+  savedSection = false
 ) => {
   let data = layout();
   if (blank) {
     data.content = [];
   }
-  const catalog = createPuckGenerationCatalog(chatConfig.components);
+  if (savedSection) {
+    data.content[0].type = "Box";
+  }
+  const catalog = createPuckGenerationCatalog({
+    ...chatConfig.components,
+    Box: chatConfig.components.MainContent,
+  });
+  const environment = testGenerationEnvironment("/generate");
   const hook = renderHook(() =>
-    useLayoutGenerationChat(testGenerationEnvironment("/generate"), "layout")
+    useLayoutGenerationChat(
+      environment,
+      "layout",
+      "layout",
+      savedSection ? data.content[0] : undefined
+    )
   );
   const commit = vi.fn((next: Data) => {
     data = next;
@@ -80,7 +93,7 @@ const setup = (
   act(() => {
     hook.result.current.canvas.attach({
       read: () => data,
-      readSelection: () => "heading",
+      readSelection: () => (savedSection ? null : "heading"),
       resolve,
       validate: () => {},
       commit,
@@ -440,7 +453,7 @@ it("holds the local saved Section catalog through intent clarification and commi
   const release = vi.fn();
   const freeze = vi.fn(() => ({ sections: [template], release }));
   const { result } = renderHook(() =>
-    useLayoutGenerationChat(environment, "layout", "layout", {
+    useLayoutGenerationChat(environment, "layout", "layout", undefined, {
       config: chatConfig,
       scopeKey: "scope",
       freeze,
@@ -530,3 +543,103 @@ it("holds the local saved Section catalog through intent clarification and commi
   expect(commit).toHaveBeenCalledOnce();
   expect(data.content[0].props.content[1].props.text).toBe("Welcome");
 });
+
+it("when the saved-section assistant has no selection then it edits the draft root's children", async () => {
+  const current = setup(undefined, false, true);
+  const executeMock = vi.fn(async (request): Promise<ExecutorReply> =>
+    request.mode === "plan"
+      ? {
+          type: "planned",
+          plan: plan([{ ...task("heading"), sectionId: "main" }]),
+        }
+      : {
+          type: "section-result",
+          result: {
+            taskId: "heading",
+            sectionId: "main",
+            operations: [
+              {
+                kind: "update",
+                componentId: "heading",
+                changes: [{ kind: "set", path: "/text", value: "Edited" }],
+              },
+            ],
+          },
+        }
+  );
+  stubGenerationExecutor(executeMock);
+  await act(async () => {
+    await current.result.current.send("Update the heading");
+  });
+  expect(executeMock.mock.calls.map(([request]) => request.mode)).toEqual([
+    "plan",
+    "section",
+  ]);
+  expect(executeMock.mock.calls[0][0]).toMatchObject({
+    selectedComponentId: "main",
+    messages: [
+      { content: expect.stringContaining("Edit only the saved section") },
+    ],
+  });
+  expect(current.commit).toHaveBeenCalledOnce();
+  expect(current.data().content).toMatchObject([
+    {
+      type: "Box",
+      props: { id: "main", content: [{ props: { text: "Edited" } }] },
+    },
+  ]);
+});
+
+it.each<SectionEditPlan>([
+  { ...plan([]), globalStyleGuidance: "Change the page colors" },
+  plan([{ ...task("outside"), sectionId: "outside" }]),
+  plan([
+    {
+      ...task("main"),
+      structuralOperations: [{ kind: "remove", componentId: "main" }],
+    },
+  ]),
+  plan([
+    {
+      ...task("main"),
+      structuralOperations: [
+        { kind: "reorder", componentId: "main", anchor: { position: "end" } },
+      ],
+    },
+  ]),
+  plan([
+    {
+      ...task("main"),
+      structuralOperations: [
+        {
+          kind: "insert",
+          insertionKey: "second-root",
+          componentType: "Box",
+          collection: { ownerId: null, slotPath: null },
+          anchor: { position: "end" },
+        },
+      ],
+    },
+  ]),
+])(
+  "when a plan exceeds the saved-section scope then no task runs (%#)",
+  async (outsidePlan) => {
+    const current = setup(undefined, false, true);
+    const executeMock = vi.fn(async (_request): Promise<ExecutorReply> => ({
+      type: "planned",
+      plan: outsidePlan,
+    }));
+    stubGenerationExecutor(executeMock);
+    await act(async () => {
+      await current.result.current.send("Change the page");
+    });
+    expect(executeMock.mock.calls.map(([request]) => request.mode)).toEqual([
+      "plan",
+      "plan",
+    ]);
+    expect(executeMock.mock.calls[1][0].validationFeedback).toContain(
+      "Keep the section root"
+    );
+    expect(current.commit).not.toHaveBeenCalled();
+  }
+);

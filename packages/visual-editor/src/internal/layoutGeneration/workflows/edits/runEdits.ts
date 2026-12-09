@@ -14,6 +14,7 @@ import type {
 import { validateTaskGraph } from "./utils.ts";
 
 type EditCanvas = {
+  validatePlan?: (plan: SectionEditPlan) => void;
   read: (task: SectionEditTask) => Content;
   commitSection: (
     task: SectionEditTask,
@@ -68,8 +69,12 @@ export const runEdits = async ({
     }
     try {
       validateTaskGraph(event.plan.tasks);
+      canvas.validatePlan?.(event.plan);
     } catch (cause) {
-      throw new GenerationError(String(cause), true);
+      throw new GenerationError(
+        cause instanceof Error ? cause.message : String(cause),
+        true
+      );
     }
     return event;
   };

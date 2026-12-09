@@ -5,6 +5,7 @@ import { slottedFixture } from "../layoutGeneration/testing/slottedFixtures.ts";
 import {
   canSaveSection,
   getSavedSectionDestination,
+  getSavedSectionStructure,
   isSavedSectionCompatible,
   prepareSavedSectionInsert,
   snapshotSavedSection,
@@ -12,7 +13,7 @@ import {
 
 const render = (): ReactElement => createElement("div");
 
-it("when the page has a shell, then only its body sections can be saved", (): void => {
+it("when the page has a shell, then its landmarks and body sections can be saved", (): void => {
   const config: Config = {
     components: {
       MainContent: {
@@ -63,10 +64,13 @@ it("when the page has a shell, then only its body sections can be saved", (): vo
       destination.items[0]
     )
   ).toBe(true);
+  for (const index of [0, 2]) {
+    expect(canSaveSection(data, config, { index }, data.content[index])).toBe(
+      true
+    );
+  }
   for (const { component, selector } of [
-    { component: data.content[0], selector: { index: 0 } },
     { component: data.content[1], selector: { index: 1 } },
-    { component: data.content[2], selector: { index: 2 } },
     {
       component: destination.items[0].props.content[0],
       selector: { zone: "section:content", index: 0 },
@@ -283,3 +287,51 @@ it("when cards are linked, then saving preserves manual cards and inserting reso
   );
   expect(props.data.constantValue).toEqual([{ id: manualCard.props.id }]);
 });
+
+it.each([true, false])(
+  "when a generated page has landmarks then their descendants have fixed structure (brand layout %s)",
+  (brandLayout): void => {
+    const config: Config = {
+      components: {
+        Box: { fields: { content: { type: "slot" } }, render },
+        Text: { render },
+      },
+    };
+    const data: Data<any, { title?: string; brandLayoutRunId?: string }> = {
+      root: { props: brandLayout ? { brandLayoutRunId: "run" } : {} },
+      content: [
+        {
+          type: "Box",
+          props: {
+            id: "header",
+            as: "header",
+            generatedSectionName: brandLayout ? undefined : "Header",
+            content: [{ type: "Text", props: { id: "header-text" } }],
+          },
+        },
+        {
+          type: "Box",
+          props: {
+            id: "body",
+            generatedSectionName: "About us",
+            content: [{ type: "Text", props: { id: "body-text" } }],
+          },
+        },
+        {
+          type: "Box",
+          props: {
+            id: "footer",
+            as: "footer",
+            generatedSectionName: brandLayout ? undefined : "Footer",
+            content: [{ type: "Text", props: { id: "footer-text" } }],
+          },
+        },
+      ],
+    };
+    expect(getSavedSectionStructure(data, config)).toEqual({
+      config,
+      fixedIds: new Set(["header", "header-text", "footer", "footer-text"]),
+      descendantIds: new Set(["header-text", "footer-text"]),
+    });
+  }
+);

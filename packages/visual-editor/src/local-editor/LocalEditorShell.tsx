@@ -5,6 +5,7 @@ import type { LocalDevOptions } from "../editor/types.ts";
 import {
   LayoutGenerationChatContext,
   LayoutGenerationChatUiProvider,
+  LocalGenerationEnvironmentContext,
 } from "../internal/layoutGeneration/chat/contexts.tsx";
 import { lockEditorInteraction } from "../internal/layoutGeneration/chat/lockEditorInteraction.ts";
 import { useLayoutGenerationChat } from "../internal/layoutGeneration/chat/useLayoutGenerationChat.ts";
@@ -224,6 +225,7 @@ export const LocalEditorShell = ({
     generationEnvironment,
     selectedLayoutId,
     selectedLayoutId,
+    undefined,
     activeConfig && {
       config: activeConfig,
       freeze: savedSections.freeze,
@@ -235,6 +237,13 @@ export const LocalEditorShell = ({
         selectedMode,
       ]),
     }
+  );
+  const sectionGeneration = React.useMemo(
+    (): React.ContextType<typeof LocalGenerationEnvironmentContext> =>
+      generationEnvironment
+        ? { environment: generationEnvironment, layoutId: selectedLayoutId }
+        : null,
+    [generationEnvironment, selectedLayoutId]
   );
   React.useEffect(() => {
     if (selectedMode === "theme" || previewContext) {
@@ -750,17 +759,21 @@ export const LocalEditorShell = ({
                   }
                 >
                   <SavedSectionsContext.Provider value={savedSections.value}>
-                    <Editor
-                      key={editorKey}
-                      document={streamDocument}
-                      componentRegistry={componentRegistry}
-                      localDev={true}
-                      localDevOptions={editorLocalDevOptions}
-                      forceThemeMode={selectedMode === "theme"}
-                      sectionLibraryMigrationRegistry={
-                        sectionLibraryMigrationRegistry
-                      }
-                    />
+                    <LocalGenerationEnvironmentContext.Provider
+                      value={sectionGeneration}
+                    >
+                      <Editor
+                        key={editorKey}
+                        document={streamDocument}
+                        componentRegistry={componentRegistry}
+                        localDev={true}
+                        localDevOptions={editorLocalDevOptions}
+                        forceThemeMode={selectedMode === "theme"}
+                        sectionLibraryMigrationRegistry={
+                          sectionLibraryMigrationRegistry
+                        }
+                      />
+                    </LocalGenerationEnvironmentContext.Provider>
                   </SavedSectionsContext.Provider>
                 </LayoutGenerationChatUiProvider>
               </LayoutGenerationChatContext.Provider>
