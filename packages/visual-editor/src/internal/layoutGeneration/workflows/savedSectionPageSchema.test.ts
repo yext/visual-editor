@@ -13,6 +13,7 @@ import {
   testGenerationSettings,
   testPrompts,
 } from "../testing/promptFixtures.ts";
+import { slottedFixture } from "../testing/slottedFixtures.ts";
 import { executeGeneration } from "../transport/executeGeneration.ts";
 import type { ModelRequestBody } from "../transport/modelTransport.ts";
 import { applyFullPageUpdateStep } from "./fullPageUpdate/applyFullPageUpdateStep.ts";
@@ -322,6 +323,9 @@ it("passes saved Section choices through the real executor without exposing raw 
   );
   const [request] = respond.mock.calls[0];
   expect(request.instructions).toContain("Work with the saved Sections");
+  expect(request.instructions).toContain(
+    "Give each named option its own explanation."
+  );
   expect(
     JSON.parse(request.input.at(-1)!.content).context.savedSections
   ).toMatchObject([{ id: runtime.id, name: runtime.name }]);
@@ -435,51 +439,101 @@ it("accepts identical binding assignments and rejects conflicting assignments be
   });
 });
 
-it("applies a complete intent-specific draft from a single model request", async () => {
+it("when intent generation streams a catering comparison, then the applied page explains each option and shows one address and a valid action", async (): Promise<void> => {
+  const cateringConfig: typeof config = {
+    ...config,
+    components: {
+      ...config.components,
+      Button: {
+        render,
+        fields: { text: { type: "text" }, href: { type: "text" } },
+      },
+    },
+  };
+  const cateringCatalog = getGenerationCatalog(cateringConfig);
+  const address = "12 Market Street";
+  const actionUrl = "https://example.com/catering/order";
+  const formats = [
+    "Boxed lunches include individually packed meals for meetings.",
+    "Buffets let guests serve themselves from shared trays.",
+    "Tailgate catering comes in portable trays for outdoor groups.",
+  ];
   const first = structuredClone(component);
-  const second = structuredClone(component);
+  first.props.content[0].props.text = address;
+  const second = structuredClone(first);
   second.props.id = "second";
   second.props.content[0].props.id = "second-text";
   const page = structuredClone(blank);
   page.content[0].props.content = [first, second];
-  const draft = (steps: object[]) => ({
-    text: "Address consolidated.",
-    result: {
-      action: "fullPageUpdate",
-      coverage: [
-        {
-          need: "Show the address once",
-          status: "covered",
-          delivery: "Keep it in the first block",
-        },
-      ],
-      steps,
+  const catering: SavedSection = {
+    id: "catering",
+    name: "Catering options",
+    component: {
+      type: "Box",
+      props: {
+        id: "catering-template",
+        styles: "keep me",
+        content: [
+          ...formats.map((_, index): Data["content"][number] => ({
+            type: "Text",
+            props: {
+              ...component.props.content[0].props,
+              id: `format-${index}`,
+            },
+          })),
+          {
+            type: "Button",
+            props: { id: "action", text: "Learn more", href: "/" },
+          },
+        ],
+      },
     },
-  });
-  const userText =
-    "Keep the address in the first block only and explain the catering formats in their own section.";
-  const formats = "Compare boxed lunches, buffets, and tailgate catering.";
-  const formatsField = getSavedSectionFields(
-    catalog,
-    runtime.component
-  ).context.find(({ path }) => path === "/text")!;
+  };
+  const userText = `Keep the address in the first block only. Explain all three catering formats in their own section and link to ${actionUrl}. ${formats.join(" ")}`;
+  const fields = getSavedSectionFields(
+    cateringCatalog,
+    catering.component
+  ).context;
   const addFormats = {
     kind: "insert",
     anchor: { position: "end" },
     sections: [
       {
-        templateId: runtime.id,
+        templateId: catering.id,
         edits: [
-          { fieldId: formatsField.fieldId, value: formats },
-          { fieldId: formatsField.fieldId, value: formats },
+          ...fields
+            .filter(
+              ({ componentType, path }): boolean =>
+                componentType === "Text" && path === "/text"
+            )
+            .map(({ fieldId }, index): { fieldId: number; value: string } => ({
+              fieldId,
+              value: formats[index],
+            })),
+          {
+            fieldId: fields.find(
+              ({ componentType, path }) =>
+                componentType === "Button" && path === "/text"
+            )!.fieldId,
+            value: "Order catering",
+          },
+          {
+            fieldId: fields.find(({ path }) => path === "/href")!.fieldId,
+            value: actionUrl,
+          },
         ],
       },
     ],
   };
-  const applyFullPageUpdate = vi.fn(async () => {});
+  let appliedPage = page;
+  const applyFullPageUpdate = vi.fn(
+    async (step: FullPageUpdateStep): Promise<void> => {
+      appliedPage = applyFullPageUpdateStep(cateringCatalog, appliedPage, step);
+    }
+  );
   const respond =
     vi.fn<(body: ModelRequestBody, signal: AbortSignal) => Promise<Response>>();
-  respond.mockImplementationOnce(async (body) => {
+  respond.mockImplementationOnce(async (body): Promise<Response> => {
     const request = JSON.parse(body.input.at(-1)!.content);
     expect(body.text.format.name).toBe("puck_full_page_update");
     expect(request.request).toBe(userText);
@@ -487,9 +541,30 @@ it("applies a complete intent-specific draft from a single model request", async
       "populate its description as well as its title"
     );
     expect(applyFullPageUpdate).not.toHaveBeenCalled();
-    return completed(
-      draft([{ kind: "remove", sectionId: "second" }, addFormats])
-    );
+    return completed({
+      text: "The draft compares three catering formats and links to ordering.",
+      result: {
+        action: "fullPageUpdate",
+        coverage: [
+          {
+            need: "Address",
+            status: "covered",
+            delivery: "Keep it in the first block",
+          },
+          {
+            need: "Compare three formats",
+            status: "covered",
+            delivery: "Explain each format in the Catering options body",
+          },
+          {
+            need: "Order catering",
+            status: "covered",
+            delivery: `Use ${actionUrl} in the primary action`,
+          },
+        ],
+        steps: [{ kind: "remove", sectionId: "second" }, addFormats],
+      },
+    });
   });
   const signal = new AbortController().signal;
   const finishFullPageUpdate = vi.fn();
@@ -507,10 +582,10 @@ it("applies a complete intent-specific draft from a single model request", async
             model: "test",
             prompts: testPrompts,
             generationSettings: testGenerationSettings,
-            catalog,
+            catalog: cateringCatalog,
             savedSections: {
-              config,
-              sections: [section, runtime],
+              config: cateringConfig,
+              sections: [section, catering],
               brandLayoutRunId: "brand",
             },
             locales: ["en"],
@@ -530,7 +605,9 @@ it("applies a complete intent-specific draft from a single model request", async
       },
       onProgress: vi.fn(),
     })
-  ).resolves.toMatchObject({ text: "Address consolidated." });
+  ).resolves.toMatchObject({
+    text: "The draft compares three catering formats and links to ordering.",
+  });
   expect(respond).toHaveBeenCalledOnce();
   expect(applyFullPageUpdate).toHaveBeenCalledTimes(2);
   expect(applyFullPageUpdate).toHaveBeenNthCalledWith(
@@ -539,12 +616,17 @@ it("applies a complete intent-specific draft from a single model request", async
     0,
     signal
   );
-  expect(applyFullPageUpdate).toHaveBeenNthCalledWith(
-    2,
-    expect.objectContaining({ kind: "insert" }),
-    1,
-    signal
-  );
+  const appliedSections: Data["content"] = appliedPage.content[0].props.content;
+  expect(appliedSections).toHaveLength(2);
+  expect(appliedSections[0]).toEqual(first);
+  expect(appliedSections[1].props.content).toMatchObject([
+    ...formats.map((text): { type: string; props: { text: string } } => ({
+      type: "Text",
+      props: { text },
+    })),
+    { type: "Button", props: { text: "Order catering", href: actionUrl } },
+  ]);
+  expect(JSON.stringify(appliedSections).split(address)).toHaveLength(2);
   expect(finishFullPageUpdate).toHaveBeenCalledOnce();
 });
 
@@ -622,4 +704,74 @@ it("when a component cannot be inserted, then page generation excludes its saved
       blank
     )
   ).toEqual([]);
+});
+
+it("when cards use a linked source, then backup copy is inactive until the source switches to manual", (): void => {
+  const fixture = slottedFixture();
+  const page = fixture.materialize([fixture.section(), fixture.section()]);
+  for (const { props } of page.content) {
+    props.data = { ...props.data, ...fixture.linked };
+    props.slots.CardSlot = [];
+  }
+  fixture.components.Section.fields.data = {
+    type: "custom",
+    render,
+    metadata: { yextField: fixture.source.field },
+  };
+  fixture.components.Text.fields = { text: { type: "text" } };
+  const [linked] = page.content as Data["content"];
+  linked.props.savedSectionId = "faq";
+  const compiled = compileSavedSectionPage(
+    "fullPageUpdate",
+    {
+      config: { components: fixture.components },
+      sections: [{ id: "faq", name: "FAQs", component: linked }],
+    },
+    fixture.catalog,
+    page,
+    ["en"]
+  );
+  expect(compiled.context).toMatchObject({
+    repeatedContent: [],
+    sectionsOnPage: [
+      {
+        fields: expect.arrayContaining([
+          expect.objectContaining({
+            value: "Default body",
+            inactiveUntilManual: true,
+          }),
+        ]),
+      },
+      {
+        content: expect.not.arrayContaining([
+          expect.objectContaining({ value: "Default body" }),
+        ]),
+      },
+    ],
+  });
+
+  const fields = getSavedSectionFields(fixture.catalog, linked);
+  const source = fields.context.find(
+    ({ path }): boolean => path === "/data/field"
+  )!;
+  const body = fields.context.find(({ path }): boolean => path === "/text")!;
+  const edits = [
+    { fieldId: body.fieldId, value: "Use this option for groups." },
+    { fieldId: source.fieldId, value: 0 },
+  ];
+  expect(source.bindingOptions).toEqual([null]);
+  expect(fields.schema.safeParse(edits).success).toBe(true);
+  fields.apply(edits);
+  expect(
+    linked.props.slots.CardSlot[0].props.slots.BodySlot[0].props.text
+  ).toBe("Use this option for groups.");
+  const visibleBody = getSavedSectionFields(
+    fixture.catalog,
+    linked
+  ).context.find(({ fieldId }): boolean => fieldId === body.fieldId);
+  expect(visibleBody).toMatchObject({
+    path: "/text",
+    value: "Use this option for groups.",
+  });
+  expect(visibleBody?.inactiveUntilManual).toBeUndefined();
 });

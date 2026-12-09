@@ -29,6 +29,7 @@ type FieldTarget = {
   value: Edit["value"] | null;
   bindingOptions?: (string | null)[];
   format?: "plainText";
+  inactiveUntilManual?: true;
 };
 type Target = FieldTarget & {
   apply: (value: Edit["value"]) => void;
@@ -73,7 +74,10 @@ const placeholders = new Set([
   "Tell your story here.",
 ]);
 
-/** Expose existing content leaves and editor-approved binding choices. Arrays have fixed indexes. */
+/**
+ * Expose content leaves, binding choices, and inactive manual card fields.
+ * Arrays have fixed indexes.
+ */
 export function getSavedSectionFields(
   catalog: PuckGenerationCatalog,
   section: SavedComponent,
@@ -88,6 +92,9 @@ export function getSavedSectionFields(
     { content: [section] },
     ({ component, collection }) => {
       const componentPath = `${collection.path}/${collection.items.indexOf(component)}`;
+      const inactiveUntilManual = componentPath.includes(
+        "/props/manualSlots/CardSlot/"
+      );
       const config = catalog.data.components[component.type];
       if (!config?.generation || config.permissions?.edit === false) {
         return;
@@ -114,6 +121,7 @@ export function getSavedSectionFields(
           value,
           apply,
           entityField,
+          ...(inactiveUntilManual ? { inactiveUntilManual: true } : {}),
           ...(format ? { format } : {}),
           ...(bindingOptions ? { bindingOptions } : {}),
         });

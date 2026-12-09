@@ -228,6 +228,7 @@ export const LocalEditorShell = ({
     undefined,
     activeConfig && {
       config: activeConfig,
+      sections: savedSections.value.sections,
       freeze: savedSections.freeze,
       scopeKey: JSON.stringify([
         routePath,

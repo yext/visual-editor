@@ -116,11 +116,17 @@ export function compileSavedSectionPage(
           );
           const { context: fields } =
             existingFields.get(id) ?? sectionFields(component);
-          for (const { value, bindingOptions, currentBinding } of fields) {
+          for (const {
+            value,
+            bindingOptions,
+            currentBinding,
+            inactiveUntilManual,
+          } of fields) {
             if (
               typeof value !== "string" ||
               bindingOptions ||
               currentBinding ||
+              inactiveUntilManual ||
               !/[\p{L}\p{N}]/u.test(value)
             ) {
               continue;
@@ -138,11 +144,16 @@ export function compileSavedSectionPage(
             ...(template
               ? { name: template.name, fields }
               : {
-                  content: fields.map(({ componentType, path, value }) => ({
-                    componentType,
-                    path,
-                    value,
-                  })),
+                  content: fields
+                    .filter(
+                      ({ inactiveUntilManual }): boolean => !inactiveUntilManual
+                    )
+                    .map(({ componentType, path, value, currentBinding }) => ({
+                      componentType,
+                      path,
+                      value,
+                      currentBinding,
+                    })),
                 }),
             type: component.type,
             canRemove: item?.canRemove ?? false,

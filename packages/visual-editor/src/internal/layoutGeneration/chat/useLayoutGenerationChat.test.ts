@@ -65,7 +65,8 @@ const section = (id: string, value = "Updated"): GenerationResult =>
 const setup = (
   resolve: (candidate: Data) => Promise<Data> = async (candidate) => candidate,
   blank = false,
-  savedSection = false
+  savedSection = false,
+  source?: Parameters<typeof useLayoutGenerationChat>[4]
 ) => {
   let data = layout();
   if (blank) {
@@ -79,13 +80,16 @@ const setup = (
     Box: chatConfig.components.MainContent,
   });
   const environment = testGenerationEnvironment("/generate");
-  const hook = renderHook(() =>
-    useLayoutGenerationChat(
-      environment,
-      "layout",
-      "layout",
-      savedSection ? data.content[0] : undefined
-    )
+  const hook = renderHook(
+    (source): ReturnType<typeof useLayoutGenerationChat> =>
+      useLayoutGenerationChat(
+        environment,
+        "layout",
+        "layout",
+        savedSection ? data.content[0] : undefined,
+        source
+      ),
+    { initialProps: source }
   );
   const commit = vi.fn((next: Data) => {
     data = next;
@@ -455,6 +459,7 @@ it("holds the local saved Section catalog through intent clarification and commi
   const { result } = renderHook(() =>
     useLayoutGenerationChat(environment, "layout", "layout", undefined, {
       config: chatConfig,
+      sections: [template],
       scopeKey: "scope",
       freeze,
     })
@@ -643,3 +648,118 @@ it.each<SectionEditPlan>([
     expect(current.commit).not.toHaveBeenCalled();
   }
 );
+
+it.each([
+  { drawer: "empty", sections: [] },
+  {
+    drawer: "incompatible",
+    sections: [
+      {
+        id: "saved",
+        name: "Unavailable heading",
+        component: { type: "Unavailable", props: { id: "template" } },
+      },
+    ],
+  },
+])(
+  "when a blank page has an $drawer drawer then ordinary creation continues after clarification",
+  async ({ sections }): Promise<void> => {
+    const template = {
+      id: "heading-section",
+      name: "Saved heading",
+      component: { type: "Heading", props: { id: "template", text: "Saved" } },
+    };
+    const freeze = vi.fn(() => ({ sections: [template], release: vi.fn() }));
+    const { result, rerender, commit, data } = setup(undefined, true, false, {
+      config: chatConfig,
+      sections,
+      scopeKey: "layout",
+      freeze,
+    });
+    const execute = vi.mocked(executeGeneration);
+    execute.mockReset();
+    execute
+      .mockResolvedValueOnce({
+        type: "prepared",
+        preparation: {
+          question: "Should I add a Spanish translation?",
+          translationMode: null,
+          cardCounts: [],
+        },
+      })
+      .mockResolvedValueOnce({
+        type: "prepared",
+        preparation: {
+          question: null,
+          translationMode: "defaultOnly",
+          cardCounts: [],
+        },
+      })
+      .mockResolvedValueOnce({
+        type: "accepted",
+        text: "Created",
+        spec: generatedContent("Welcome"),
+      });
+
+    await act(async (): Promise<void> => {
+      await result.current.send("Create a welcome page");
+    });
+    expect(commit).not.toHaveBeenCalled();
+    expect(result.current.messages.at(-1)?.text).toBe(
+      "Should I add a Spanish translation?"
+    );
+
+    // A section saved in another tab must not change the flow of this reply.
+    rerender({
+      config: chatConfig,
+      sections: [template],
+      scopeKey: "layout",
+      freeze,
+    });
+    await act(async (): Promise<void> => {
+      await result.current.send("English only");
+    });
+    expect(execute.mock.calls.map(([request]): string => request.mode)).toEqual(
+      ["prepare", "prepare", "create"]
+    );
+    expect(
+      execute.mock.calls.every(([, context]): boolean => !context.savedSections)
+    ).toBe(true);
+    expect(freeze).not.toHaveBeenCalled();
+    expect(result.current.error).toBeNull();
+    expect(commit).toHaveBeenCalledOnce();
+    expect(data().content).toEqual(generatedContent("Welcome").content);
+  }
+);
+
+it("when the entity changes on the same layout then chat clears the pending creation question", async (): Promise<void> => {
+  const current = setup(undefined, true, false, {
+    config: chatConfig,
+    sections: [],
+    scopeKey: "first location",
+    freeze: vi.fn(),
+  });
+  stubGenerationExecutor(async (): Promise<ExecutorReply> => ({
+    type: "prepared",
+    preparation: {
+      question: "Should I add a Spanish translation?",
+      translationMode: null,
+      cardCounts: [],
+    },
+  }));
+
+  await act(async (): Promise<void> => {
+    await current.result.current.send("Create the first location page");
+  });
+  expect(current.result.current.isAwaitingPageClarification).toBe(true);
+
+  current.rerender({
+    config: chatConfig,
+    sections: [],
+    scopeKey: "second location",
+    freeze: vi.fn(),
+  });
+  expect(current.result.current.isAwaitingPageClarification).toBe(false);
+  expect(current.result.current.messages).toEqual([]);
+  expect(current.commit).not.toHaveBeenCalled();
+});
