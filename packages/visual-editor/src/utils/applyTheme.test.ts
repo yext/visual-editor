@@ -130,6 +130,42 @@ describe("buildCssOverridesStyle", () => {
     );
   });
 
+  it("keeps regular and italic fallback rules with zero line gap overrides", () => {
+    const streamDocument: StreamDocument = {
+      __: {
+        theme: JSON.stringify({
+          "--fontFamily-button-fontFamily":
+            "'ABeeZee', 'ABeeZee Fallback', sans-serif",
+        }),
+      },
+    };
+
+    const result = applyTheme(streamDocument, "./", themeConfig);
+
+    expect(result).toContain(
+      `<style type="text/css">@font-face {
+  font-family: "ABeeZee Fallback";
+  src: local('Arial'), local('ArialMT');
+  ascent-override: 85.2675%;
+  descent-override: 24.2827%;
+  line-gap-override: 0%;
+  size-adjust: 107.8957%;
+  font-weight: 400;
+  font-style: regular;
+}
+@font-face {
+  font-family: "ABeeZee Fallback";
+  src: local('Arial'), local('ArialMT');
+  ascent-override: 86.5267%;
+  descent-override: 24.6413%;
+  line-gap-override: 0%;
+  size-adjust: 106.3255%;
+  font-weight: 400;
+  font-style: italic;
+}</style>`
+    );
+  });
+
   it("should only load custom font stylesheets from __customFontAssets", () => {
     const streamDocument: StreamDocument = {
       siteId: 123,

@@ -20,6 +20,10 @@ import {
 } from "../internal/utils/customFontAssets.ts";
 import { ThemeConfig } from "./themeResolver.ts";
 import { getContrastingColor } from "./colors.ts";
+import {
+  getFontFallbackCss,
+  type FontFallbackData,
+} from "./fonts/fontFallbacks.ts";
 import fontFallbackTransformations from "./fonts/fontFallbackTransformations.json" with { type: "json" };
 import { StreamDocument } from "./types/StreamDocument.ts";
 
@@ -100,12 +104,12 @@ export const applyTheme = (
 
     // For each in-use Google Font, look up the corresponding fallback fonts and add to the head
     Object.keys(inUseGoogleFonts).forEach((fontFamily) => {
-      if (fontFamily in fontFallbackTransformations) {
-        fallbackFontFaceDefinitions.push(
-          (fontFallbackTransformations as Record<string, string[]>)[
-            fontFamily
-          ].join("\n")
-        );
+      const fallbackCss = getFontFallbackCss(
+        fontFallbackTransformations as unknown as FontFallbackData,
+        fontFamily
+      );
+      if (fallbackCss !== undefined) {
+        fallbackFontFaceDefinitions.push(fallbackCss);
       }
     });
   }
