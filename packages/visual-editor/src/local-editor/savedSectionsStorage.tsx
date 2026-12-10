@@ -8,6 +8,7 @@ import {
   canSaveSection,
   generatedSavedSectionId,
   getSavedSectionDestination,
+  intentSavedSectionId,
   snapshotSavedSection,
   type SavedSection,
 } from "../internal/components/savedSectionData.ts";
@@ -198,6 +199,38 @@ export function useSavedSections({
     [prefix]
   );
 
+  /** Save the new sections from a completed intent update under stable drawer Ids. */
+  const saveGeneratedSections = React.useCallback(
+    (components: ComponentData[]): string[] => {
+      const failed: string[] = [];
+      for (const component of components) {
+        const name = component.props.savedSectionName as string;
+        try {
+          if (!config || freezeToken.current) {
+            failed.push(name);
+            continue;
+          }
+          const id = intentSavedSectionId(component.props.id);
+          const key = `${prefix}${id}`;
+          if (window.localStorage.getItem(key) === null) {
+            const record = savedSectionSchema.parse({
+              id,
+              name,
+              component: snapshotSavedSection(component, config),
+            });
+            window.localStorage.setItem(key, JSON.stringify(record));
+          }
+        } catch (error) {
+          console.error("Cannot save generated section.", error);
+          failed.push(name);
+        }
+      }
+      setSections(readSavedSections(prefix));
+      return failed;
+    },
+    [config, prefix]
+  );
+
   // Serialize changes to the same record across tabs when Web Locks are available.
   const changeSection = React.useCallback(
     async (sectionId: string, change: (key: string) => void): Promise<void> => {
@@ -256,7 +289,7 @@ export function useSavedSections({
     }),
     [sections, frozen, saveSection, updateSection, deleteSection]
   );
-  return { value, freeze };
+  return { value, freeze, saveGeneratedSections };
 }
 
 export function SavedSectionsProvider({

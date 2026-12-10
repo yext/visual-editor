@@ -2,6 +2,7 @@ import type { Data } from "@puckeditor/core";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { createPuckGenerationCatalog } from "../../../utils/createPuckGenerationCatalog.ts";
+import { intentSavedSectionId } from "../../components/savedSectionData.ts";
 import {
   materializeSectionEdit,
   preserveSectionEditResolution,
@@ -456,12 +457,14 @@ it("holds the local saved Section catalog through intent clarification and commi
   };
   const release = vi.fn();
   const freeze = vi.fn(() => ({ sections: [template], release }));
+  const saveGeneratedSections = vi.fn((): string[] => []);
   const { result } = renderHook(() =>
     useLayoutGenerationChat(environment, "layout", "layout", undefined, {
       config: chatConfig,
       sections: [template],
       scopeKey: "scope",
       freeze,
+      saveGeneratedSections,
     })
   );
   let data = layout();
@@ -512,6 +515,15 @@ it("holds the local saved Section catalog through intent clarification and commi
                   savedSectionId: template.id,
                 },
               },
+              {
+                type: "Heading",
+                props: {
+                  id: "generated-guide",
+                  text: "Prepare for your visit",
+                  savedSectionName: "Visit Guide",
+                  savedSectionId: intentSavedSectionId("generated-guide"),
+                },
+              },
             ],
           },
         ],
@@ -523,6 +535,7 @@ it("holds the local saved Section catalog through intent clarification and commi
   expect(result.current.isAwaitingPageClarification).toBe(true);
   expect(release).not.toHaveBeenCalled();
   expect(commit).not.toHaveBeenCalled();
+  expect(saveGeneratedSections).not.toHaveBeenCalled();
   await act(async () => {
     await result.current.send("Welcome");
   });
@@ -546,6 +559,15 @@ it("holds the local saved Section catalog through intent clarification and commi
     "Welcome",
   ]);
   expect(commit).toHaveBeenCalledOnce();
+  expect(saveGeneratedSections).toHaveBeenCalledExactlyOnceWith([
+    data.content[0].props.content[2],
+  ]);
+  expect(commit.mock.invocationCallOrder[0]).toBeLessThan(
+    saveGeneratedSections.mock.invocationCallOrder[0]
+  );
+  expect(release.mock.invocationCallOrder[0]).toBeLessThan(
+    saveGeneratedSections.mock.invocationCallOrder[0]
+  );
   expect(data.content[0].props.content[1].props.text).toBe("Welcome");
 });
 

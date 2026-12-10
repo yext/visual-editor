@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { LayoutGenerationMetadata } from "../../../types/layoutGeneration.ts";
 import {
   generatedSavedSectionId,
+  intentSavedSectionId,
   type SavedSection,
 } from "../../components/savedSectionData.ts";
 import { getGenerationCatalog } from "../shared/catalogRegistry.ts";
@@ -540,6 +541,9 @@ it("when intent generation streams a catering comparison, then the applied page 
     expect(body.instructions).toContain(
       "populate its description as well as its title"
     );
+    expect(body.instructions).toContain(
+      "Write new copy as a literal string edit"
+    );
     expect(applyFullPageUpdate).not.toHaveBeenCalled();
     return completed({
       text: "The draft compares three catering formats and links to ordering.",
@@ -774,4 +778,146 @@ it("when cards use a linked source, then backup copy is inactive until the sourc
     value: "Use this option for groups.",
   });
   expect(visibleBody?.inactiveUntilManual).toBeUndefined();
+});
+
+it("when an intent needs a new section then generation mixes new and saved sections and matches existing styles", async (): Promise<void> => {
+  const styledConfig: Config & {
+    components: Record<
+      string,
+      { layoutGenerationMetadata?: LayoutGenerationMetadata }
+    >;
+  } = {
+    components: {
+      ...config.components,
+      Box: {
+        render,
+        fields: {
+          content: { type: "slot" },
+          styles: {
+            type: "object",
+            objectFields: { padding: { type: "number" } },
+          },
+        },
+        defaultProps: {
+          content: [],
+          styles: { padding: 8 },
+          layout: { width: "100%", maxWidth: "1200px", display: "block" },
+        },
+        layoutGenerationMetadata: {
+          props: z.object({
+            content: z.array(z.unknown()),
+            styles: z.object({ padding: z.number() }),
+            layout: z.object({
+              width: z.string(),
+              maxWidth: z.string(),
+              display: z.string(),
+            }),
+          }),
+        },
+      },
+    },
+  };
+  const styledCatalog = getGenerationCatalog(styledConfig);
+  const template = {
+    ...section,
+    name: "Branch Visit Guide",
+    component: {
+      ...section.component,
+      props: {
+        ...section.component.props,
+        styles: { padding: 24 },
+        layout: {
+          width: "calc(100% - 40px)",
+          maxWidth: "960px",
+          display: "grid",
+        },
+      },
+    },
+  };
+  const page = structuredClone(blank);
+  page.content[0].props.content = [template.component];
+  const compiled = compileSavedSectionPage(
+    "fullPageUpdate",
+    { config: styledConfig, sections: [template] },
+    styledCatalog,
+    page,
+    ["en"]
+  );
+  expect(compiled.context).toMatchObject({
+    sectionsOnPage: [
+      { style: { width: "calc(100% - 40px)", maxWidth: "960px" } },
+    ],
+  });
+  const output = JSON.stringify({
+    result: {
+      action: "fullPageUpdate",
+      coverage: [
+        {
+          need: "Visit guide",
+          status: "covered",
+          delivery: "New section with preparation guidance",
+        },
+      ],
+      steps: [
+        {
+          kind: "insert",
+          anchor: { position: "end" },
+          sections: [
+            { templateId: template.id, edits: [] },
+            {
+              name: "Branch Visit Guide",
+              styleSectionId: "seed",
+              component: {
+                type: "Box",
+                props: {
+                  styles: { padding: 8 },
+                  layout: {
+                    width: "100%",
+                    maxWidth: "1200px",
+                    display: "block",
+                  },
+                  content: [
+                    {
+                      type: "Text",
+                      props: {
+                        text: "Write down your questions before the visit.",
+                        data: {
+                          field: "",
+                          constantValue: ["Preparation"],
+                          constantValueEnabled: true,
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      ],
+    },
+    text: "Added the visit guide.",
+  });
+  const apply = vi.fn(async (_step: FullPageUpdateStep): Promise<void> => {});
+  const stream = compiled.streamFullPageUpdate!(apply);
+  await stream.write(output);
+  stream.finish();
+  const parsed = compiled.parseResponse(output) as {
+    result: { steps: FullPageUpdateStep[] };
+  };
+  const [step] = parsed.result.steps;
+  expect(apply).toHaveBeenCalledExactlyOnceWith(step, 0);
+  const next = applyFullPageUpdateStep(styledCatalog, page, step);
+  const [, reused, generated] = next.content[0].props.content;
+  expect(reused.props.savedSectionId).toBe(template.id);
+  expect(generated.props.id).not.toBe(reused.props.id);
+  expect(generated.props).toMatchObject({
+    savedSectionId: intentSavedSectionId(generated.props.id),
+    savedSectionName: "Branch Visit Guide 2",
+    styles: { padding: 24 },
+    layout: { width: "calc(100% - 40px)", maxWidth: "960px", display: "block" },
+    content: [
+      { props: { text: "Write down your questions before the visit." } },
+    ],
+  });
 });

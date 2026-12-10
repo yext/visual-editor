@@ -29,6 +29,9 @@ export type SavedSection = {
 export const generatedSavedSectionId = (runId: string, componentId: string) =>
   uuidv5(JSON.stringify([runId, componentId]), uuidv5.URL);
 
+export const intentSavedSectionId = (componentId: string): string =>
+  generatedSavedSectionId("intent", componentId);
+
 type SavedSectionDestination = {
   zone: string;
   items: ComponentData[];

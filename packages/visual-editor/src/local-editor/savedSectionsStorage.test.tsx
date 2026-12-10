@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import type { Config } from "@puckeditor/core";
 import React from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { intentSavedSectionId } from "../internal/components/savedSectionData.ts";
 import {
   SavedSectionsContext,
   SavedSectionsProvider,
@@ -401,3 +402,59 @@ it("when generation freezes saved sections then pending writes fail and cross-ta
     Reflect.deleteProperty(window.navigator, "locks");
   }
 });
+
+it.each([false, true])(
+  "when saving a generated section then reload preserves exactly one record or reports a write failure (%s)",
+  (fail): void => {
+    const { result, unmount } = renderHook(() =>
+      useSavedSectionLibrary({
+        routePath: "/local-editor",
+        config: {
+          components: { Box: { render: (): React.ReactElement => <div /> } },
+        },
+      })
+    );
+    const component = {
+      type: "Box",
+      props: {
+        id: "new-section",
+        savedSectionName: "Branch Visit Guide",
+        conditionalRender: true,
+      },
+    };
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    if (fail) {
+      write.mockImplementation((): never => {
+        throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+      });
+    }
+    act((): void => {
+      expect(result.current.saveGeneratedSections([component])).toEqual(
+        fail ? ["Branch Visit Guide"] : []
+      );
+      if (!fail) {
+        expect(result.current.saveGeneratedSections([component])).toEqual([]);
+      }
+    });
+    expect(write).toHaveBeenCalledOnce();
+    unmount();
+    const reopened = renderHook(useSavedSections, { wrapper });
+    expect(reopened.result.current.sections).toEqual(
+      fail
+        ? []
+        : [
+            {
+              id: intentSavedSectionId("new-section"),
+              name: "Branch Visit Guide",
+              component: {
+                type: "Box",
+                props: {
+                  id: "new-section",
+                  savedSectionName: "Branch Visit Guide",
+                },
+              },
+            },
+          ]
+    );
+  }
+);

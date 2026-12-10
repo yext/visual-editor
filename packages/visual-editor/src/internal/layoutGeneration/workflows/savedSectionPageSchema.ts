@@ -4,13 +4,21 @@ import {
   copySavedSection,
   generatedSavedSectionId,
   getSavedSectionDestination,
+  intentSavedSectionId,
   isSavedSectionCompatible,
   type SavedSection,
 } from "../../components/savedSectionData.ts";
 import type { StreamFields } from "../../../types/entityFields.ts";
 import type { PuckGenerationCatalog } from "../../../utils/createPuckGenerationCatalog.ts";
+import { createGenerationSchemaCompiler } from "../schema/compiler.ts";
 import { exportGenerationSchema } from "../schema/strictSchema.ts";
-import { clone, type Content } from "../shared/authoredValues.ts";
+import { isPlainObject } from "../../utils/isPlainObject.ts";
+import {
+  clone,
+  type Content,
+  type SavedComponent,
+} from "../shared/authoredValues.ts";
+import { finalizeGeneratedContent } from "../shared/finalizeGeneratedContent.ts";
 import type { CompiledGenerationRequest } from "../transport/modes.ts";
 import { buildEditInventory } from "./edits/buildEditInventory.ts";
 import { CreationStream } from "./fullPageGeneration/creationStream.ts";
@@ -52,6 +60,11 @@ const clarification = z.strictObject({
   question: z.string().min(1),
 });
 
+/**
+ * 1. Find the saved templates and body sections available for the request.
+ * 2. Compile saved-section edits and new section composition for intent updates.
+ * 3. Materialize streamed sections once and preserve their Ids in the final result.
+ */
 export function compileSavedSectionPage(
   mode: "create" | "fullPageUpdate",
   source: SavedSectionCatalog,
@@ -144,6 +157,7 @@ export function compileSavedSectionPage(
             ...(template
               ? { name: template.name, fields }
               : {
+                  name: component.props.generatedSectionName,
                   content: fields
                     .filter(
                       ({ inactiveUntilManual }): boolean => !inactiveUntilManual
@@ -156,6 +170,12 @@ export function compileSavedSectionPage(
                     })),
                 }),
             type: component.type,
+            style: isPlainObject(item?.authoredValues.layout)
+              ? {
+                  width: item.authoredValues.layout.width,
+                  maxWidth: item.authoredValues.layout.maxWidth,
+                }
+              : undefined,
             canRemove: item?.canRemove ?? false,
             canReorder: item?.canReorder ?? false,
           };
@@ -286,6 +306,172 @@ export function compileSavedSectionPage(
     };
   }
 
+  const generation = createGenerationSchemaCompiler(
+    catalog,
+    locales,
+    "insert",
+    {
+      requireExplicitContent: true,
+    }
+  );
+  const ownerId = destination?.parentId ?? null;
+  const collection = inventory.collections.find(
+    (entry): boolean =>
+      entry.ownerId === ownerId &&
+      entry.slotPath === (ownerId ? "/content" : null)
+  );
+  const owner = data.content.find(({ props }): boolean => props.id === ownerId);
+  const compositionTypes =
+    destination && !owner?.readOnly?.content
+      ? (collection?.allowedInsertionTypes ?? []).filter(
+          (type): boolean =>
+            catalog.data.components[type].permissions?.insert !== false &&
+            isSavedSectionCompatible(
+              { type, props: { id: type } },
+              source.config,
+              destination
+            )
+        )
+      : [];
+  const composition = z.strictObject({
+    name: z
+      .string()
+      .describe(
+        "A short drawer name that describes what this new section does."
+      ),
+    styleSectionId: (current.size
+      ? z.enum([...current.keys()]).nullable()
+      : z.null()
+    ).describe(
+      "A visually similar section already in the body, or null to use the page theme and defaults."
+    ),
+    component: compositionTypes.length
+      ? generation.union(
+          compositionTypes.map((type) => generation.element(type).wire)
+        )
+      : z.never(),
+  });
+  const takenNames = new Set(
+    source.sections.map(({ name }) => name.trim().toLowerCase())
+  );
+  const addIntentSection = (
+    entry: z.infer<typeof selection> | z.infer<typeof composition>
+  ): SavedComponent => {
+    if ("templateId" in entry) {
+      return add(entry);
+    }
+    const wire = entry.component as SavedComponent;
+    const component: SavedComponent = generation
+      .element(wire.type)
+      .apply(wire, undefined);
+    const reference = inventory.components.filter(
+      ({ sectionId }): boolean =>
+        !!sectionId && sectionId === entry.styleSectionId
+    );
+    finalizeGeneratedContent(
+      catalog,
+      { content: [component] },
+      {
+        locales,
+        translationMode: "defaultOnly",
+        explicitCardLists: generation.explicitCardLists,
+        assignId: (): string => `generated-${crypto.randomUUID()}`,
+        onPrepared: (node): void => {
+          const donor =
+            reference.find(
+              ({ type, parentId }): boolean =>
+                type === node.type &&
+                (node !== component || parentId === ownerId)
+            ) ?? (node === component ? reference[0] : undefined);
+          const schema =
+            catalog.data.components[node.type].generation?.props.shape;
+          for (const key of [
+            "layout",
+            "styles",
+            "spacing",
+            "typography",
+            "surface",
+            "surfaceRole",
+            "backgroundContrast",
+          ]) {
+            const value = donor?.authoredValues[key];
+            if (
+              value === undefined ||
+              (key === "layout" &&
+                (node !== component || !isPlainObject(value))) ||
+              (key === "styles" && donor?.type !== node.type)
+            ) {
+              continue;
+            }
+            let matched = value;
+            if (isPlainObject(value)) {
+              // Keep the new heading level and avoid copying reference artwork.
+              const { level: _level, ...style } = value;
+              if (
+                key === "surface" &&
+                typeof style.backgroundImage === "string" &&
+                /url\s*\(/i.test(style.backgroundImage)
+              ) {
+                delete style.backgroundImage;
+              }
+              if (key === "layout") {
+                // Match the content width without inheriting the reference grid or height.
+                const { width, maxWidth } = style;
+                matched = {
+                  ...node.props.layout,
+                  ...(width !== undefined && { width }),
+                  ...(maxWidth !== undefined && { maxWidth }),
+                };
+              } else {
+                matched = { ...node.props[key], ...style };
+              }
+            }
+            if (schema?.[key]?.safeParse(matched).success) {
+              node.props[key] = clone(matched);
+            }
+          }
+        },
+      }
+    );
+    const copy = component as Data["content"][number];
+    if (
+      !destination ||
+      !isSavedSectionCompatible(copy, source.config, destination)
+    ) {
+      throw new Error("The new section is not compatible with the page body.");
+    }
+    const heading = sectionFields(copy).context.find(
+      ({
+        componentType,
+        value,
+        bindingOptions,
+        currentBinding,
+        inactiveUntilManual,
+      }): boolean =>
+        /heading/i.test(componentType) &&
+        typeof value === "string" &&
+        !!value.trim() &&
+        !bindingOptions &&
+        !currentBinding &&
+        !inactiveUntilManual
+    )?.value;
+    const baseName =
+      entry.name.trim().replace(/\s+/g, " ") ||
+      (typeof heading === "string" && heading.trim()) ||
+      source.config.components[copy.type].label ||
+      copy.type;
+    let name = baseName;
+    for (let suffix = 2; takenNames.has(name.toLowerCase()); suffix++) {
+      name = `${baseName} ${suffix}`;
+    }
+    takenNames.add(name.toLowerCase());
+    copy.props.generatedSectionName = name;
+    copy.props.savedSectionName = name;
+    copy.props.savedSectionId = intentSavedSectionId(copy.props.id);
+    reserved.content.push(copy);
+    return copy;
+  };
+
   const anchor = fullPageUpdateAnchorSchema;
   const sectionId = z.string();
   const keep = z.strictObject({ kind: z.literal("keep"), sectionId });
@@ -303,12 +489,12 @@ export function compileSavedSectionPage(
   const insert = z.strictObject({
     kind: z.literal("insert"),
     anchor,
-    sections: z.array(selection).min(1),
+    sections: z.array(z.union([selection, composition])).min(1),
   });
   const replace = z.strictObject({
     kind: z.literal("replace"),
     sectionId,
-    sections: z.array(selection).min(1),
+    sections: insert.shape.sections,
   });
   const steps = z.union([keep, remove, reorder, update, insert, replace]);
   const modelSteps: z.ZodType[] = [];
@@ -342,8 +528,15 @@ export function compileSavedSectionPage(
       );
     }
   }
-  if (eligible.length) {
-    const sections = z.array(modelSelection).min(1);
+  if (eligible.length || compositionTypes.length) {
+    const sections = z
+      .array(
+        generation.union([
+          ...(eligible.length ? [modelSelection] : []),
+          ...(compositionTypes.length ? [composition] : []),
+        ])
+      )
+      .min(1);
     modelSteps.push(insert.extend({ sections }));
     if (removable.length) {
       modelSteps.push(
@@ -417,7 +610,7 @@ export function compileSavedSectionPage(
         componentIds,
       };
     } else if (wire.kind === "replace") {
-      step = { ...wire, sections: wire.sections.map(add) };
+      step = { ...wire, sections: wire.sections.map(addIntentSection) };
     } else if (wire.kind === "insert" || wire.kind === "reorder") {
       const anchor = wire.anchor;
       if ("componentId" in anchor && !current.has(anchor.componentId)) {
@@ -445,7 +638,7 @@ export function compileSavedSectionPage(
                 ownerId: parentId,
                 slotPath: parentId ? "/content" : null,
               },
-              sections: wire.sections.map(add),
+              sections: wire.sections.map(addIntentSection),
             };
     } else {
       step = wire;
@@ -455,7 +648,20 @@ export function compileSavedSectionPage(
   };
   return {
     ...common,
-    jsonSchema: exportGenerationSchema(makeResponse(wireSteps)),
+    context: {
+      ...context,
+      composableSectionTypes: compositionTypes.map((type) => ({
+        type,
+        description: catalog.data.components[type].description,
+      })),
+    },
+    availableComponentNames: [
+      ...new Set([
+        ...common.availableComponentNames,
+        ...generation.nodes.keys(),
+      ]),
+    ],
+    jsonSchema: generation.exportSchema(makeResponse(wireSteps)),
     ...(!modelSteps.length
       ? {
           localResult: {

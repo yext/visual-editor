@@ -1,7 +1,11 @@
-import type { ComponentData, Config } from "@puckeditor/core";
+import type { ComponentData, Config, Data } from "@puckeditor/core";
 import React from "react";
 import { pt } from "../../../utils/i18n/platform.ts";
-import type { SavedSection } from "../../components/savedSectionData.ts";
+import {
+  getSavedSectionDestination,
+  intentSavedSectionId,
+  type SavedSection,
+} from "../../components/savedSectionData.ts";
 import type { IntentGenerationResult } from "../workflows/intentPageGeneration/IntentPageGenerationWorkflow.ts";
 import { runEdits } from "../workflows/edits/runEdits.ts";
 import type {
@@ -51,6 +55,7 @@ export const useLayoutGenerationChat = (
     sections: readonly SavedSection[];
     scopeKey: string;
     freeze: () => { sections: readonly SavedSection[]; release: () => void };
+    saveGeneratedSections?: (components: ComponentData[]) => string[];
   }
 ) => {
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
@@ -566,6 +571,7 @@ export const useLayoutGenerationChat = (
           pt("layoutGenerationChat.fullPageUpdateInProgress", "Updating page…")
         );
         diagnostics.current.phase = "fullPageUpdate";
+        const generatedIds = new Set<string>();
         const result = await runFullPageUpdate({
           ...turn,
           canvas,
@@ -577,6 +583,13 @@ export const useLayoutGenerationChat = (
           onProgress: (step, count) => {
             if (!active()) {
               return;
+            }
+            if (step.kind === "insert" || step.kind === "replace") {
+              for (const { props } of step.sections) {
+                if (props.savedSectionId === intentSavedSectionId(props.id)) {
+                  generatedIds.add(props.id);
+                }
+              }
             }
             fullPageUpdatedSteps = count;
             const sectionId =
@@ -662,8 +675,37 @@ export const useLayoutGenerationChat = (
           fullPageUpdatePending.current = result.clarification;
           awaitingPageClarification =
             result.clarification && !!localPageRequest.current;
+          let text = result.text;
+          if (
+            !result.clarification &&
+            generatedIds.size &&
+            savedSectionSource?.saveGeneratedSections
+          ) {
+            const data = { root: {}, ...canvas.read() } as Data;
+            const destination = getSavedSectionDestination(
+              data,
+              savedSectionSource.config
+            );
+            const generated =
+              destination?.items.filter(({ props }): boolean =>
+                generatedIds.has(props.id)
+              ) ?? [];
+            releaseLocalPageRequest();
+            const failed = savedSectionSource.saveGeneratedSections(generated);
+            if (failed.length) {
+              text = [
+                text,
+                ...failed.map(
+                  (name): string =>
+                    `${pt("failedToSaveSection", "Cannot save this section.")} ${name}`
+                ),
+              ]
+                .filter(Boolean)
+                .join("\n\n");
+            }
+          }
           complete(
-            result.text,
+            text,
             result.clarification ? [] : finishFullPageUpdateProgress("skipped")
           );
           return result.clarification ? "clarification" : true;
