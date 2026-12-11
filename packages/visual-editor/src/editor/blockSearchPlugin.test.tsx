@@ -361,6 +361,7 @@ it("when the Local Editor has saved sections then only those sections appear in 
       <SavedSectionsContext.Provider
         value={{
           sections,
+          layoutId: "location",
           saveSection: vi.fn(),
           updateSection: vi.fn(),
           deleteSection,
@@ -394,7 +395,9 @@ it("when the Local Editor has saved sections then only those sections appear in 
   expect(screen.getByRole("status").textContent).toBe("No matches found.");
 
   fireEvent.change(search, { target: { value: "cafe menu" } });
-  expect(screen.getByRole("heading", { name: "Saved sections" })).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: "Other saved sections" })
+  ).toBeTruthy();
   expect(screen.queryByText("No matches found.")).toBeNull();
   expect(visibleNames()).toEqual(["drawer-item:SavedSection-available"]);
   const row = screen.getByTestId("drawer-item:SavedSection-available");
@@ -418,7 +421,7 @@ it("when the Local Editor has saved sections then only those sections appear in 
     "disabled"
   );
   expect(
-    screen.getByText("This section is unavailable in this layout.")
+    screen.getByText("This section is currently unavailable.")
   ).toBeTruthy();
   const deleteAddress = screen.getByRole("button", {
     name: "Delete Café address",
@@ -446,6 +449,7 @@ it("when the Local Editor catalog is empty then the drawer shows an empty state"
     <SavedSectionsContext.Provider
       value={{
         sections: [],
+        layoutId: "location",
         saveSection: vi.fn(),
         updateSection: vi.fn(),
         deleteSection: vi.fn(),
@@ -456,4 +460,90 @@ it("when the Local Editor catalog is empty then the drawer shows an empty state"
   ));
   expect(visibleNames()).toEqual([]);
   expect(screen.getByRole("status").textContent).toBe("No saved sections yet.");
+});
+
+it("when saved sections have different sources then the sidebar groups and searches them by layout", (): void => {
+  const { search } = mount(config, (editor): React.ReactElement => (
+    <SavedSectionsContext.Provider
+      value={{
+        layoutId: "location",
+        layoutDisplayNames: {
+          location: "Stores",
+          district: "Stores",
+          directory: "Directory",
+        },
+        sections: [
+          {
+            id: "older",
+            name: "Hours",
+            component: { type: "Heading", props: { id: "older" } },
+          },
+          {
+            id: "from-removed",
+            name: "Intro",
+            sourceLayoutId: "old-layout",
+            component: { type: "Heading", props: { id: "from-removed" } },
+          },
+          {
+            id: "from-district",
+            name: "Hours",
+            sourceLayoutId: "district",
+            component: { type: "Heading", props: { id: "from-district" } },
+          },
+          {
+            id: "from-location",
+            name: "Hours",
+            sourceLayoutId: "location",
+            component: { type: "Heading", props: { id: "from-location" } },
+          },
+        ],
+        saveSection: vi.fn(),
+        updateSection: vi.fn(),
+        deleteSection: vi.fn(),
+      }}
+    >
+      <SavedSectionEditorContext.Provider
+        value={{
+          advancedOptions: false,
+          setAdvancedOptions: vi.fn(),
+          isStructureFixed: (): boolean => false,
+          canEditSection: (): boolean => false,
+          getSavedSectionType: (): undefined => undefined,
+        }}
+      >
+        {editor}
+      </SavedSectionEditorContext.Provider>
+    </SavedSectionsContext.Provider>
+  ));
+  expect(
+    screen
+      .getAllByRole("region")
+      .map((region) => region.getAttribute("aria-label"))
+  ).toEqual([
+    "Stores (location)",
+    "old-layout",
+    "Stores (district)",
+    "Other saved sections",
+  ]);
+  const current = screen.getByRole("button", { name: "Stores (location)" });
+  const district = screen.getByRole("button", { name: "Stores (district)" });
+  expect(current.getAttribute("aria-expanded")).toBe("true");
+  expect(district.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(current);
+  fireEvent.change(search, { target: { value: "stores district hours" } });
+  expect(
+    screen.getByRole("heading", { name: "Stores (district)" })
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("group", { name: "Hours" }).closest("[hidden]")
+  ).toBeNull();
+  expect(
+    screen.queryByRole("region", { name: "Stores (location)" })
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
+  for (const name of ["Stores (location)", "Stores (district)"]) {
+    expect(
+      screen.getByRole("button", { name }).getAttribute("aria-expanded")
+    ).toBe("false");
+  }
 });

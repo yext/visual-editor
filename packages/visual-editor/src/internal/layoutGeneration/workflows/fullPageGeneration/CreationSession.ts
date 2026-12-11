@@ -12,7 +12,8 @@ export class CreationSession {
 
   constructor(
     private adapter: GenerationCanvasAdapter,
-    private baseline: Data
+    private baseline: Data,
+    private preserveResolution?: (resolved: Data, candidate: Data) => Data
   ) {}
 
   async reveal(content: Pick<Data, "content">, signal: AbortSignal) {
@@ -70,7 +71,7 @@ export class CreationSession {
     }
     this.adapter.validate(resolved, candidate);
     const data = {
-      ...resolved,
+      ...(this.preserveResolution?.(resolved, candidate) ?? resolved),
       root: this.baseline.root,
       zones: this.baseline.zones,
     };

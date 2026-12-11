@@ -1,4 +1,6 @@
 import type { Permissions } from "@puckeditor/core";
+import { isDeepEqual } from "../../../../utils/deepEqual.ts";
+import { getSavedSectionFields } from "../savedSectionFields.ts";
 import type { PuckGenerationCatalog } from "../../../../utils/createPuckGenerationCatalog.ts";
 import {
   clone,
@@ -51,6 +53,39 @@ export const applyFullPageUpdateStep = <T extends Content>(
     );
   }
   if (step.kind === "keep") {
+    return candidate;
+  }
+  if (step.kind === "update") {
+    const saved = new Map<string, SavedComponent>();
+    walkAuthored(
+      catalog,
+      candidate,
+      ({ component }) => {
+        saved.set(component.props.id, component);
+      },
+      { identityOnly: true }
+    );
+    const existing = saved.get(step.sectionId)!;
+    const fields = getSavedSectionFields(catalog, existing, step.entityFields);
+    const edits = step.edits.map(
+      ({ componentId, componentType, path, bindingOptions, value }) => {
+        const field = fields.context.find(
+          (field) =>
+            field.componentId === componentId &&
+            field.componentType === componentType &&
+            field.path === path
+        );
+        if (!field || !isDeepEqual(field.bindingOptions, bindingOptions)) {
+          throw new Error("Saved section field changed during the update.");
+        }
+        if (!can("edit", saved.get(componentId)!)) {
+          throw new Error("Editor permission denied: edit");
+        }
+        return { fieldId: field.fieldId, value };
+      }
+    );
+    fields.apply(edits);
+    validateAuthored(catalog, candidate);
     return candidate;
   }
   const structure = (

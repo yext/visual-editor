@@ -48,12 +48,14 @@ export const LayoutGenerationChatComposer = ({
   active,
   canCancel = chat.isStreaming,
   showEditorSelection,
+  adaptPageToIntent,
 }: {
   chat: ReturnType<typeof useLayoutGenerationChat>;
   disabled: boolean;
   active: boolean;
   canCancel?: boolean;
   showEditorSelection?: boolean;
+  adaptPageToIntent?: boolean;
 }) => {
   const draftState = React.useContext(LayoutGenerationChatDraftContext);
   if (!draftState) {
@@ -118,7 +120,15 @@ export const LayoutGenerationChatComposer = ({
       onSubmit={(event) => {
         event.preventDefault();
         if (draft.trim() && !busy) {
-          void chat.send(draft.trim());
+          const submitter = (event.nativeEvent as SubmitEvent).submitter;
+          if (
+            adaptPageToIntent &&
+            submitter?.getAttribute("value") === "intent"
+          ) {
+            void chat.generateIntent(draft.trim());
+          } else {
+            void chat.send(draft.trim());
+          }
           setDraft("");
         }
       }}
@@ -196,6 +206,16 @@ export const LayoutGenerationChatComposer = ({
           </button>
         </div>
       </div>
+      {adaptPageToIntent && !chat.isAwaitingPageClarification && (
+        <button
+          type="submit"
+          value="intent"
+          className="local-editor-chat-adapt"
+          disabled={busy || !draft.trim()}
+        >
+          {pt("layoutGenerationChat.adaptPageToIntent", "Adapt page to intent")}
+        </button>
+      )}
     </form>
   );
 };

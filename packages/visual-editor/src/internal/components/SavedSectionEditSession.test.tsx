@@ -155,7 +155,7 @@ it.each([
               : null
           }
         >
-          <SavedSectionsProvider routePath="/test-edit">
+          <SavedSectionsProvider routePath="/test-edit" layoutId="location">
             <Page />
           </SavedSectionsProvider>
         </LocalGenerationEnvironmentContext.Provider>

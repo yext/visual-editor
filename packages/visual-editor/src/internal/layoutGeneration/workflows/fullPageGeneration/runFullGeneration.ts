@@ -1,3 +1,4 @@
+import type { GenerationPreparation } from "./preparationContracts.ts";
 import type { Content } from "../../shared/authoredValues.ts";
 import type {
   GenerationTurn,
@@ -9,7 +10,7 @@ import {
 } from "../../shared/generationErrors.ts";
 
 type CreationCanvas = {
-  beginCreation: () => void;
+  beginCreation: (useSavedSections?: boolean) => void;
   revealCreation: (content: Content, signal: AbortSignal) => Promise<void>;
   finishCreation: () => void;
   readonly createdSectionCount: number;
@@ -31,32 +32,38 @@ export const runFullGeneration = async ({
   request,
   canvas,
   onProgress,
+  useSavedSections = false,
 }: GenerationTurn & {
   canvas: CreationCanvas;
+  useSavedSections?: boolean;
   onProgress: (progress: FullGenerationProgress) => void;
 }): Promise<PageGenerationResult | undefined> => {
-  onProgress({ phase: "preparing" });
-  const prepared = await repairGenerationOutput((validationFeedback) =>
-    request({
-      mode: "prepare",
-      layoutId,
-      currentData,
-      messages,
-      validationFeedback,
-    })
-  );
-  if (!active()) {
-    return;
-  }
-  if (prepared.type !== "prepared") {
-    throw new Error("Expected page preparation output.");
-  }
-  if (prepared.preparation.question) {
-    return { text: prepared.preparation.question, clarification: true };
+  let preparation: GenerationPreparation | undefined;
+  if (!useSavedSections) {
+    onProgress({ phase: "preparing" });
+    const prepared = await repairGenerationOutput((validationFeedback) =>
+      request({
+        mode: "prepare",
+        layoutId,
+        currentData,
+        messages,
+        validationFeedback,
+      })
+    );
+    if (!active()) {
+      return;
+    }
+    if (prepared.type !== "prepared") {
+      throw new Error("Expected page preparation output.");
+    }
+    if (prepared.preparation.question) {
+      return { text: prepared.preparation.question, clarification: true };
+    }
+    preparation = prepared.preparation;
   }
 
   onProgress({ phase: "generating" });
-  canvas.beginCreation();
+  canvas.beginCreation(useSavedSections);
   let createdSections = 0;
   const reveal = async (content: Content) => {
     if (!active()) {
@@ -74,7 +81,7 @@ export const runFullGeneration = async ({
           layoutId,
           currentData,
           messages,
-          preparation: prepared.preparation,
+          preparation,
           validationFeedback,
         },
         signal,

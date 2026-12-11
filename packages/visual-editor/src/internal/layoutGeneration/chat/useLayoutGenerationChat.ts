@@ -1,6 +1,11 @@
-import { pt } from "../../../utils/i18n/platform.ts";
-import type { ComponentData } from "@puckeditor/core";
+import type { ComponentData, Config, Data } from "@puckeditor/core";
 import React from "react";
+import { pt } from "../../../utils/i18n/platform.ts";
+import {
+  getSavedSectionDestination,
+  intentSavedSectionId,
+  type SavedSection,
+} from "../../components/savedSectionData.ts";
 import type { IntentGenerationResult } from "../workflows/intentPageGeneration/IntentPageGenerationWorkflow.ts";
 import { runEdits } from "../workflows/edits/runEdits.ts";
 import type {
@@ -11,6 +16,7 @@ import type {
 import { isBlankGenerationPage } from "../workflows/fullPageGeneration/isBlankGenerationPage.ts";
 import { runFullPageUpdate } from "../workflows/fullPageUpdate/runFullPageUpdate.ts";
 import { runFullGeneration } from "../workflows/fullPageGeneration/runFullGeneration.ts";
+import { getCompatibleSavedSections } from "../workflows/savedSectionPageSchema.ts";
 import {
   GENERATION_CANDIDATE_MAX_CHARACTERS,
   GENERATION_ERROR_MAX_CHARACTERS,
@@ -43,9 +49,21 @@ export const useLayoutGenerationChat = (
   environment: GenerationEnvironment | null,
   layoutId: string,
   scopeKey = layoutId,
-  savedSection?: ComponentData
+  savedSection?: ComponentData,
+  savedSectionSource?: {
+    config: Config;
+    sections: readonly SavedSection[];
+    scopeKey: string;
+    freeze: () => { sections: readonly SavedSection[]; release: () => void };
+    saveGeneratedSections?: (components: ComponentData[]) => string[];
+  }
 ) => {
   const [messages, setMessages] = React.useState<ChatMessage[]>([]);
+  const [isAwaitingPageClarification, setAwaitingPageClarification] =
+    React.useState(false);
+  const localPageRequest = React.useRef<{
+    snapshot?: ReturnType<NonNullable<typeof savedSectionSource>["freeze"]>;
+  } | null>(null);
   const [isStreaming, setIsStreaming] = React.useState(false);
   const [isGeneratingPage, setIsGeneratingPage] = React.useState(false);
   const [isPlanningIntentPage, setIsPlanningIntentPage] = React.useState(false);
@@ -65,7 +83,9 @@ export const useLayoutGenerationChat = (
   const history = React.useRef<ConversationMessage[]>([]);
   const fullPageUpdatePending = React.useRef(false);
   const activeRequest = React.useRef<AbortController | null>(null);
-  const finalizeCancelled = React.useRef<(() => void) | null>(null);
+  const finalizeCancelled = React.useRef<
+    ((saveRetained: boolean) => void) | null
+  >(null);
   const diagnostics = React.useRef<Record<string, unknown>>({});
   const diagnosticSequence = React.useRef(0);
 
@@ -102,38 +122,50 @@ export const useLayoutGenerationChat = (
     environment?.diagnostics.report("error", details);
   };
 
-  const cancel = React.useCallback(() => {
-    fullPageUpdatePending.current = false;
-    activeRequest.current?.abort();
-    canvas.finish();
-    if (finalizeCancelled.current) {
-      finalizeCancelled.current();
-    } else {
-      setMessages(previousMessagesRef.current);
-    }
-    finalizeCancelled.current = null;
-    activeRequest.current = null;
-    setIsStreaming(false);
-    setIsGeneratingPage(false);
-    setIsPlanningIntentPage(false);
-  }, [canvas]);
+  const releaseLocalPageRequest = React.useCallback(() => {
+    localPageRequest.current?.snapshot?.release();
+    localPageRequest.current = null;
+    setAwaitingPageClarification(false);
+  }, []);
+
+  const stop = React.useCallback(
+    (saveRetained: boolean) => {
+      releaseLocalPageRequest();
+      fullPageUpdatePending.current = false;
+      activeRequest.current?.abort();
+      canvas.finishFullPageUpdate();
+      if (finalizeCancelled.current) {
+        finalizeCancelled.current(saveRetained);
+      } else {
+        setMessages(previousMessagesRef.current);
+      }
+      canvas.finish();
+      finalizeCancelled.current = null;
+      activeRequest.current = null;
+      setIsStreaming(false);
+      setIsGeneratingPage(false);
+      setIsPlanningIntentPage(false);
+    },
+    [canvas, releaseLocalPageRequest]
+  );
+  const cancel = React.useCallback((): void => stop(true), [stop]);
   canvas.onError = (cause) => {
-    cancel();
+    stop(false);
     reportError(cause);
   };
 
   const clear = React.useCallback(() => {
-    cancel();
+    stop(false);
     history.current = [];
     previousMessagesRef.current = [];
     setMessages([]);
     setError(null);
-  }, [cancel]);
+  }, [stop]);
 
   React.useLayoutEffect(() => {
     canvas.restoreSelectionContext();
     clear();
-    return () => cancel();
+    return () => stop(false);
   }, [
     environment?.model,
     environment?.transport,
@@ -141,8 +173,18 @@ export const useLayoutGenerationChat = (
     scopeKey,
     canvas,
     clear,
-    cancel,
+    stop,
   ]);
+
+  const localPageScope = savedSectionSource?.scopeKey;
+  React.useLayoutEffect(
+    () => (): void => {
+      if (localPageRequest.current) {
+        clear();
+      }
+    },
+    [localPageScope, clear]
+  );
 
   const run = async (
     prompt: string,
@@ -199,6 +241,7 @@ export const useLayoutGenerationChat = (
     let plan: SectionEditPlan | undefined;
     let createdSections = 0;
     let fullPageUpdatedSteps = 0;
+    const generatedIds = new Set<string>();
     const taskOutcomes = new Map<string, SectionTaskOutcome>();
     let completed = false;
 
@@ -347,16 +390,47 @@ export const useLayoutGenerationChat = (
       return [...progress.values()];
     };
 
-    finalizeCancelled.current = () => {
+    const saveGeneratedSections = (text: string): string => {
+      if (
+        !generatedIds.size ||
+        !savedSectionSource?.saveGeneratedSections ||
+        !canvas.ready ||
+        activeRequest.current !== controller
+      ) {
+        return text;
+      }
+      const data = { root: {}, ...canvas.read() } as Data;
+      const generated = getSavedSectionDestination(
+        data,
+        savedSectionSource.config
+      )?.items.filter(({ props }): boolean => generatedIds.has(props.id));
+      if (!generated?.length) {
+        return text;
+      }
+      releaseLocalPageRequest();
+      const failed = savedSectionSource.saveGeneratedSections(generated);
+      return [
+        text,
+        ...failed.map(
+          (name): string =>
+            `${pt("failedToSaveSection", "Cannot save this section.")} ${name}`
+        ),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+    };
+
+    finalizeCancelled.current = (saveRetained): void => {
       if (updatingFullPage) {
+        const text = pt(
+          "layoutGenerationChat.fullPageUpdateCancelled",
+          "Page update cancelled. Steps completed: {{count}}. Remaining sections kept.",
+          {
+            count: fullPageUpdatedSteps,
+          }
+        );
         complete(
-          pt(
-            "layoutGenerationChat.fullPageUpdateCancelled",
-            "Page update cancelled. Steps completed: {{count}}. Remaining sections kept.",
-            {
-              count: fullPageUpdatedSteps,
-            }
-          ),
+          saveRetained ? saveGeneratedSections(text) : text,
           finishFullPageUpdateProgress("cancelled")
         );
       } else if (plan) {
@@ -394,6 +468,8 @@ export const useLayoutGenerationChat = (
     setIsPlanningIntentPage(isIntent);
     setError(null);
 
+    let requestEnvironment = environment;
+    let awaitingPageClarification = false;
     const request: GenerationRequestExecutor = (
       body,
       signal = controller.signal,
@@ -408,7 +484,7 @@ export const useLayoutGenerationChat = (
             body.mode === "fullPageUpdate")
           ? { ...body, selectedComponentId }
           : body,
-        environment,
+        requestEnvironment,
         signal,
         correlationId,
         onCreationContent,
@@ -446,7 +522,46 @@ export const useLayoutGenerationChat = (
         !savedSection &&
         !updatingFullPage &&
         isBlankGenerationPage(currentData);
+      if (localPageRequest.current && !fresh && !updatingFullPage) {
+        complete(
+          "The page changed while generation was waiting for a reply. Start a new request."
+        );
+        return false;
+      }
       setIsGeneratingPage(fresh || updatingFullPage);
+      if (savedSectionSource && (fresh || updatingFullPage)) {
+        const snapshot = localPageRequest.current?.snapshot;
+        if (
+          updatingFullPage ||
+          snapshot ||
+          (!localPageRequest.current &&
+            getCompatibleSavedSections(savedSectionSource, currentData).length)
+        ) {
+          const frozen = snapshot ?? savedSectionSource.freeze();
+          const savedSections = {
+            config: savedSectionSource.config,
+            sections: isIntent
+              ? frozen.sections.filter(
+                  ({ sourceLayoutId }): boolean => sourceLayoutId === layoutId
+                )
+              : frozen.sections,
+            brandLayoutRunId: canvas.brandLayoutRunId,
+          };
+          if (
+            fresh &&
+            !getCompatibleSavedSections(savedSections, currentData).length
+          ) {
+            // Live storage can differ from the last drawer render.
+            frozen.release();
+            localPageRequest.current = null;
+          } else {
+            localPageRequest.current = { snapshot: frozen };
+            requestEnvironment = { ...environment, savedSections };
+          }
+        }
+        // Keep ordinary creation on the same flow through clarification.
+        localPageRequest.current ??= {};
+      }
       const sectionLabels = fresh ? {} : canvas.sectionLabels;
       if (updatingFullPage) {
         for (const [sectionId, label] of Object.entries(sectionLabels)) {
@@ -511,6 +626,13 @@ export const useLayoutGenerationChat = (
             if (!active()) {
               return;
             }
+            if (step.kind === "insert" || step.kind === "replace") {
+              for (const { props } of step.sections) {
+                if (props.savedSectionId === intentSavedSectionId(props.id)) {
+                  generatedIds.add(props.id);
+                }
+              }
+            }
             fullPageUpdatedSteps = count;
             const sectionId =
               step.kind === "insert" ? `insert-${count}` : step.sectionId;
@@ -521,7 +643,11 @@ export const useLayoutGenerationChat = (
                     "New section · {{label}}",
                     {
                       label: step.sections
-                        .map((section) => canvas.componentLabel(section.type))
+                        .map(
+                          (section) =>
+                            section.props.savedSectionName ??
+                            canvas.componentLabel(section.type)
+                        )
                         .join(", "),
                     }
                   )
@@ -538,6 +664,10 @@ export const useLayoutGenerationChat = (
               reorder: pt(
                 "layoutGenerationChat.sectionMoved",
                 "Moved this section."
+              ),
+              update: pt(
+                "layoutGenerationChat.sectionUpdated",
+                "Updated this section."
               ),
               replace: pt(
                 "layoutGenerationChat.sectionUpdated",
@@ -585,8 +715,13 @@ export const useLayoutGenerationChat = (
         });
         if (result && active()) {
           fullPageUpdatePending.current = result.clarification;
+          awaitingPageClarification =
+            result.clarification && !!localPageRequest.current;
+          const text = result.clarification
+            ? result.text
+            : saveGeneratedSections(result.text);
           complete(
-            result.text,
+            text,
             result.clarification ? [] : finishFullPageUpdateProgress("skipped")
           );
           return result.clarification ? "clarification" : true;
@@ -595,6 +730,7 @@ export const useLayoutGenerationChat = (
         const result = await runFullGeneration({
           ...turn,
           canvas,
+          useSavedSections: !!requestEnvironment.savedSections,
           onProgress: (event) => {
             switch (event.phase) {
               case "preparing":
@@ -649,6 +785,8 @@ export const useLayoutGenerationChat = (
           },
         });
         if (result && active()) {
+          awaitingPageClarification =
+            result.clarification && !!localPageRequest.current;
           complete(result.text);
           return result.clarification ? "clarification" : createdSections > 0;
         }
@@ -746,16 +884,7 @@ export const useLayoutGenerationChat = (
       }
 
       if (updatingFullPage) {
-        complete(
-          pt(
-            "layoutGenerationChat.fullPageUpdateCancelled",
-            "Page update cancelled. Steps completed: {{count}}. Remaining sections kept.",
-            {
-              count: fullPageUpdatedSteps,
-            }
-          ),
-          finishFullPageUpdateProgress("cancelled")
-        );
+        finalizeCancelled.current?.(true);
       } else if (plan) {
         completeEdits(
           pt("layoutGenerationChat.requestCancelled", "Request cancelled.")
@@ -778,6 +907,11 @@ export const useLayoutGenerationChat = (
         canvas.finish();
         activeRequest.current = null;
         finalizeCancelled.current = null;
+        if (awaitingPageClarification) {
+          setAwaitingPageClarification(true);
+        } else {
+          releaseLocalPageRequest();
+        }
         setIsStreaming(false);
         setIsGeneratingPage(false);
         setIsPlanningIntentPage(false);
@@ -790,8 +924,14 @@ export const useLayoutGenerationChat = (
     isStreaming,
     isGeneratingPage,
     isPlanningIntentPage,
+    isAwaitingPageClarification,
     send: async (prompt: string) => {
-      await run(prompt, "chat");
+      await run(
+        prompt,
+        fullPageUpdatePending.current && localPageRequest.current
+          ? "intent-continuation"
+          : "chat"
+      );
     },
     clear,
     generateIntent: (prompt: string, continuation = false) =>

@@ -17,6 +17,7 @@ type Chat = ReturnType<typeof useLayoutGenerationChat>;
 type LayoutGenerationChatUi = {
   chat: Chat;
   disabled: boolean;
+  adaptPageToIntent?: boolean;
 };
 
 /** Private UI state; the canvas bridge remains independent of panel visibility. */
@@ -34,18 +35,20 @@ export const LayoutGenerationChatUiProvider = ({
   chat,
   disabled,
   scopeKey,
+  adaptPageToIntent,
   children,
 }: {
   chat: Chat | null;
   disabled: boolean;
   scopeKey?: string;
+  adaptPageToIntent?: boolean;
   children: React.ReactNode;
 }) => {
   const [draft, setDraft] = React.useState("");
   React.useEffect(() => setDraft(""), [scopeKey]);
   const ui = React.useMemo(
-    () => (chat ? { chat, disabled } : null),
-    [chat, disabled]
+    () => (chat ? { chat, disabled, adaptPageToIntent } : null),
+    [chat, disabled, adaptPageToIntent]
   );
   const draftState = React.useMemo(() => ({ draft, setDraft }), [draft]);
   return (

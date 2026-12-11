@@ -5,7 +5,7 @@ import {
   type Config,
   type Data,
 } from "@puckeditor/core";
-import { v4 as uuidv4 } from "uuid";
+import { v4 as uuidv4, v5 as uuidv5 } from "uuid";
 import { mainContentDisallowedComponents } from "../../components/helpers/MainContent.tsx";
 import type { StreamDocument } from "../../utils/types/StreamDocument.ts";
 import {
@@ -19,6 +19,19 @@ import {
 } from "../layoutGeneration/shared/slottedItemSource.ts";
 import { clonePuckResolveData } from "../utils/clonePuckResolveData.ts";
 import { isPlainObject } from "../utils/isPlainObject.ts";
+
+export type SavedSection = {
+  id: string;
+  name: string;
+  sourceLayoutId?: string;
+  component: ComponentData;
+};
+
+export const generatedSavedSectionId = (runId: string, componentId: string) =>
+  uuidv5(JSON.stringify([runId, componentId]), uuidv5.URL);
+
+export const intentSavedSectionId = (componentId: string): string =>
+  generatedSavedSectionId("intent", componentId);
 
 type SavedSectionDestination = {
   zone: string;
@@ -384,32 +397,12 @@ function updateFragmentLinks(
   }
 }
 
-/**
- * Prepare an independent section copy for the active page.
- *
- * 1. Check the target and clone the authored component tree.
- * 2. Assign component Ids, update HTML anchors, and rebuild card references.
- * 3. Put the copy in the page and resolve it with the destination data.
- */
-export function prepareSavedSectionInsert(
+/** Copy a saved tree with independent identities and page-unique HTML anchors. */
+export function copySavedSection(
   data: Data,
   config: Config,
-  destination: SavedSectionDestination,
-  index: number,
-  component: ComponentData,
-  streamDocument: StreamDocument
-): { data: Data; copy: ComponentData; resolved: Promise<ComponentData> } {
-  if (
-    !Number.isInteger(index) ||
-    destination.occupiedIndex !== undefined ||
-    index < destination.startIndex ||
-    index > destination.endIndex ||
-    !isSavedSectionCompatible(component, config, destination) ||
-    config.components[component.type].permissions?.insert === false
-  ) {
-    throw new Error("Cannot insert this section here.");
-  }
-
+  component: ComponentData
+): ComponentData {
   const copy = clonePuckResolveData(component);
   const usedHtmlIds = collectHtmlIds(data, config);
   const originalHtmlIds = collectHtmlIds({ root: {}, content: [copy] }, config);
@@ -449,6 +442,36 @@ export function prepareSavedSectionInsert(
     finalizeSlottedSource(node, catalog.data.components[node.type]);
   }
 
+  return copy;
+}
+
+/**
+ * Prepare an independent section copy for the active page.
+ *
+ * 1. Check the target and clone the authored component tree.
+ * 2. Assign component Ids, update HTML anchors, and rebuild card references.
+ * 3. Put the copy in the page and resolve it with the destination data.
+ */
+export function prepareSavedSectionInsert(
+  data: Data,
+  config: Config,
+  destination: SavedSectionDestination,
+  index: number,
+  component: ComponentData,
+  streamDocument: StreamDocument
+): { data: Data; copy: ComponentData; resolved: Promise<ComponentData> } {
+  if (
+    !Number.isInteger(index) ||
+    destination.occupiedIndex !== undefined ||
+    index < destination.startIndex ||
+    index > destination.endIndex ||
+    !isSavedSectionCompatible(component, config, destination) ||
+    config.components[component.type].permissions?.insert === false
+  ) {
+    throw new Error("Cannot insert this section here.");
+  }
+
+  const copy = copySavedSection(data, config, component);
   const parent = data.content.find(
     (item) => item.props.id === destination.parentId
   );

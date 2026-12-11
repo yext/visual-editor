@@ -98,6 +98,7 @@ export type LocalEditorEntityOption = {
 
 export type LocalEditorManifestResponse = {
   layouts: string[];
+  layoutDisplayNames?: Record<string, string>;
   pageSetTypeByLayout: Record<string, PageSetType>;
   dataSourceByLayout: Record<string, "stream" | "fixture">;
   entitiesByLayout: Record<string, LocalEditorEntityOption[]>;

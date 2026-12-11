@@ -14,6 +14,7 @@ import type {
 import type { GenerationPreparation } from "../workflows/fullPageGeneration/preparationContracts.ts";
 import type { ModelTransport } from "../transport/modelTransport.ts";
 import type { Content } from "./authoredValues.ts";
+import type { SavedSectionCatalog } from "../workflows/savedSectionPageSchema.ts";
 import type { StreamFields } from "../../../types/entityFields.ts";
 import type { StreamDocument } from "../../../utils/types/StreamDocument.ts";
 
@@ -28,6 +29,7 @@ export type GenerationEnvironment = {
   generationSettings: GenerationSettings;
   model: string;
   catalog: PuckGenerationCatalog;
+  savedSections?: SavedSectionCatalog;
   locales: string[];
   entity?: {
     fields: StreamFields;

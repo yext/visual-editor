@@ -252,6 +252,12 @@ export class LayoutGenerationChatCanvas {
     this.revision++;
     return serializeChatLayout(this.baseline);
   }
+  get brandLayoutRunId(): string | undefined {
+    const props = this.baseline?.root.props as
+      { brandLayoutRunId?: unknown } | undefined;
+    const runId = props?.brandLayoutRunId;
+    return typeof runId === "string" ? runId : undefined;
+  }
   /** Read the latest layout for each section request and repair attempt. */
   read(task?: SectionEditTask) {
     if (!this.adapter || !this.baseline) {
@@ -292,11 +298,15 @@ export class LayoutGenerationChatCanvas {
       this.notify();
     }
   }
-  beginCreation() {
+  beginCreation(useSavedSections = false) {
     if (!this.adapter || !this.baseline) {
       throw new Error("The editor is not ready.");
     }
-    this.creation = new CreationSession(this.adapter, this.baseline);
+    this.creation = new CreationSession(
+      this.adapter,
+      this.baseline,
+      useSavedSections ? this.adapter.preserveSectionResolution : undefined
+    );
     this.creationStartedAt = performance.now();
   }
   get createdSectionCount() {

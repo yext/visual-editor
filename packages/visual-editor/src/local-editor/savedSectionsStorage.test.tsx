@@ -3,8 +3,13 @@ import type { Config } from "@puckeditor/core";
 import React from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import {
+  generatedSavedSectionId,
+  intentSavedSectionId,
+} from "../internal/components/savedSectionData.ts";
+import {
   SavedSectionsContext,
   SavedSectionsProvider,
+  useSavedSections as useSavedSectionLibrary,
 } from "./savedSectionsStorage.tsx";
 
 const storagePrefix =
@@ -14,7 +19,7 @@ const wrapper = ({
 }: {
   children: React.ReactNode;
 }): React.ReactElement => (
-  <SavedSectionsProvider routePath="/local-editor">
+  <SavedSectionsProvider routePath="/local-editor" layoutId="location">
     {children}
   </SavedSectionsProvider>
 );
@@ -47,6 +52,7 @@ it("when saving the same name twice then each snapshot has a persistent record",
     {
       id: expect.any(String),
       name: "Section",
+      sourceLayoutId: "location",
       component: {
         type: "Box",
         props: {
@@ -57,7 +63,12 @@ it("when saving the same name twice then each snapshot has a persistent record",
         },
       },
     },
-    { id: expect.any(String), name: "Section", component },
+    {
+      id: expect.any(String),
+      name: "Section",
+      sourceLayoutId: "location",
+      component,
+    },
   ]);
   const savedSections = result.current.sections;
   expect(savedSections[0].id).not.toBe(savedSections[1].id);
@@ -103,6 +114,7 @@ it("when storage changes then only valid records from this route are loaded", ()
     window.dispatchEvent(new StorageEvent("storage", { key }));
   });
   expect(result.current.sections).toEqual([record]);
+  expect(window.localStorage.getItem(key)).toBe(JSON.stringify(record));
 
   act((): void => {
     window.localStorage.clear();
@@ -232,6 +244,7 @@ it("when a brand layout opens then eligible sections are saved once across page 
       },
     ],
   };
+  const layoutDefaults = { brand: { defaultLayoutData: layout } };
   const brand = ({
     children,
   }: {
@@ -239,8 +252,9 @@ it("when a brand layout opens then eligible sections are saved once across page 
   }): React.ReactElement => (
     <SavedSectionsProvider
       routePath="/local-editor"
+      layoutId="brand"
       config={config}
-      defaultLayout={layout}
+      layoutDefaults={layoutDefaults}
     >
       {children}
     </SavedSectionsProvider>
@@ -264,6 +278,12 @@ it("when a brand layout opens then eligible sections are saved once across page 
     "FAQs",
   ]);
   const records = first.result.current.sections;
+  expect(records.map(({ sourceLayoutId }) => sourceLayoutId)).toEqual([
+    "brand",
+    "brand",
+    "brand",
+    "brand",
+  ]);
   first.unmount();
   storage.mockRestore();
 
@@ -338,3 +358,200 @@ it("when an updated snapshot cannot be written then the existing snapshot stays 
     before
   );
 });
+
+it("when generation freezes saved sections then pending writes fail and cross-tab changes wait", async (): Promise<void> => {
+  const { result } = renderHook(() =>
+    useSavedSectionLibrary({ routePath: "/local-editor", layoutId: "location" })
+  );
+  const component = { type: "Box", props: { id: "box" } };
+  act((): void => result.current.value.saveSection("Original", component));
+  const original = result.current.value.sections[0];
+  const originalKey = `${storagePrefix}${original.id}`;
+  let acquireLock!: () => void;
+  const lock = new Promise<void>((resolve): void => {
+    acquireLock = resolve;
+  });
+  const request = vi.fn((_key: string, change: () => void): Promise<void> =>
+    lock.then(change)
+  );
+  Object.defineProperty(window.navigator, "locks", {
+    configurable: true,
+    value: { request },
+  });
+
+  try {
+    const update = result.current.value.updateSection(original, {
+      type: "Box",
+      props: { id: "box", title: "Pending update" },
+    });
+    let snapshot!: ReturnType<typeof result.current.freeze>;
+    act((): void => {
+      snapshot = result.current.freeze();
+    });
+    acquireLock();
+    await expect(update).rejects.toMatchObject({ name: "InvalidStateError" });
+    await expect(
+      result.current.value.deleteSection(original.id)
+    ).rejects.toMatchObject({ name: "InvalidStateError" });
+    act((): void => result.current.value.saveSection("Blocked", component));
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      originalKey,
+      expect.any(Function)
+    );
+    expect(window.localStorage.getItem(originalKey)).toBe(
+      JSON.stringify(original)
+    );
+    expect(Object.keys(window.localStorage)).toEqual([originalKey]);
+
+    const replacement = { id: "remote", name: "Replacement", component };
+    const key = `${storagePrefix}${replacement.id}`;
+    act((): void => {
+      window.localStorage.removeItem(originalKey);
+      window.localStorage.setItem(key, JSON.stringify(replacement));
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+    });
+    expect(result.current.value.frozen).toBe(true);
+    expect(result.current.value.sections).toEqual([original]);
+    expect(snapshot.sections).toEqual([original]);
+    act((): void => snapshot.release());
+    expect(result.current.value.frozen).toBe(false);
+    expect(result.current.value.sections).toEqual([replacement]);
+  } finally {
+    Reflect.deleteProperty(window.navigator, "locks");
+  }
+});
+
+it.each([false, true])(
+  "when saving a generated section then reload preserves exactly one record or reports a write failure (%s)",
+  (fail): void => {
+    const { result, unmount } = renderHook(() =>
+      useSavedSectionLibrary({
+        routePath: "/local-editor",
+        layoutId: "location",
+        config: {
+          components: { Box: { render: (): React.ReactElement => <div /> } },
+        },
+      })
+    );
+    const component = {
+      type: "Box",
+      props: {
+        id: "new-section",
+        savedSectionName: "Branch Visit Guide",
+        conditionalRender: true,
+      },
+    };
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    if (fail) {
+      write.mockImplementation((): never => {
+        throw new DOMException("Storage quota exceeded", "QuotaExceededError");
+      });
+    }
+    act((): void => {
+      expect(result.current.saveGeneratedSections([component])).toEqual(
+        fail ? ["Branch Visit Guide"] : []
+      );
+      if (!fail) {
+        expect(result.current.saveGeneratedSections([component])).toEqual([]);
+      }
+    });
+    expect(write).toHaveBeenCalledOnce();
+    unmount();
+    const reopened = renderHook(useSavedSections, { wrapper });
+    expect(reopened.result.current.sections).toEqual(
+      fail
+        ? []
+        : [
+            {
+              id: intentSavedSectionId("new-section"),
+              name: "Branch Visit Guide",
+              sourceLayoutId: "location",
+              component: {
+                type: "Box",
+                props: {
+                  id: "new-section",
+                  savedSectionName: "Branch Visit Guide",
+                },
+              },
+            },
+          ]
+    );
+  }
+);
+
+it("when a saved section is edited from another layout then it keeps its original group", async (): Promise<void> => {
+  const first = renderHook(useSavedSections, { wrapper });
+  const component = { type: "Box", props: { id: "intro", title: "Welcome" } };
+  act((): void => first.result.current.saveSection("Intro", component));
+  const [original] = first.result.current.sections;
+  first.unmount();
+  const second = renderHook(() =>
+    useSavedSectionLibrary({
+      routePath: "/local-editor",
+      layoutId: "directory",
+    })
+  );
+  const updated = {
+    ...component,
+    props: { ...component.props, title: "Updated" },
+  };
+  await act(() => second.result.current.value.updateSection(original, updated));
+  act((): void =>
+    second.result.current.value.saveSection("Intro copy", updated)
+  );
+  expect(second.result.current.value.sections).toEqual([
+    { ...original, sourceLayoutId: "location", component: updated },
+    {
+      id: expect.any(String),
+      name: "Intro copy",
+      sourceLayoutId: "directory",
+      component: updated,
+    },
+  ]);
+});
+
+it.each([false, true])(
+  "when a completed brand import has older sections then only a unique source is recovered (shared run: %s)",
+  (sharedRun): void => {
+    const record = {
+      id: generatedSavedSectionId("run-1", "intro"),
+      name: "Edited intro",
+      component: { type: "Box", props: { id: "intro", title: "Edited" } },
+    };
+    const key = `${storagePrefix}${record.id}`;
+    window.localStorage.setItem(key, JSON.stringify(record));
+    window.localStorage.setItem(`${storagePrefix}brand:run-1:complete`, "1");
+    const defaultLayoutData = {
+      root: { props: { brandLayoutRunId: "run-1" } },
+      content: [
+        { type: "Box", props: { id: "intro", generatedSectionName: "Intro" } },
+        { type: "Box", props: { id: "deleted", generatedSectionName: "Old" } },
+      ],
+    };
+    const layoutDefaults = {
+      branch: { defaultLayoutData },
+      ...(sharedRun ? { directory: { defaultLayoutData } } : {}),
+    };
+    const config = {
+      components: { Box: { render: (): React.ReactElement => <div /> } },
+    };
+    const { result } = renderHook(() =>
+      useSavedSectionLibrary({
+        routePath: "/local-editor",
+        layoutId: "branch",
+        config,
+        layoutDefaults,
+      })
+    );
+    const expected = sharedRun
+      ? record
+      : { ...record, sourceLayoutId: "branch" };
+    expect(result.current.value.sections).toEqual([expected]);
+    expect(JSON.parse(window.localStorage.getItem(key)!)).toEqual(expected);
+    expect(
+      window.localStorage.getItem(
+        `${storagePrefix}${generatedSavedSectionId("run-1", "deleted")}`
+      )
+    ).toBeNull();
+  }
+);

@@ -320,6 +320,11 @@
   cursor: not-allowed;
 }
 
+.local-editor-chat-adapt {
+  align-self: flex-start;
+  margin-top: var(--puck-space-1);
+}
+
 .local-editor-chat-footer {
   flex-shrink: 0;
   display: flex;

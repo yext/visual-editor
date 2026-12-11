@@ -120,7 +120,9 @@ export class FullPageUpdateSession {
         root: this.baseline.root,
         zones: this.baseline.zones,
       };
-      this.adapter.preview?.(data, { follow: step.kind === "insert" });
+      this.adapter.preview?.(data, {
+        follow: step.kind === "insert" || step.kind === "update",
+      });
       this.accepted = clonePuckResolveData(data);
       this.expected = clonePuckResolveData(data);
     }
