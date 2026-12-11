@@ -117,7 +117,7 @@ describe("buildCssOverridesStyle", () => {
         '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">\n' +
         '<link href="https://fonts.googleapis.com/css2?family=Adamina:wght@400&display=swap" rel="stylesheet">' +
         '<style type="text/css">@font-face {\n  font-family: "Adamina Fallback";\n  src: local(\'Georgia\');\n  ' +
-        "ascent-override: 100.1884%;\n  descent-override: 27.1032%;\n  size-adjust: 106.9985%;\n  font-weight: 400;\n  font-style: regular;\n}</style>" +
+        "ascent-override: 100.1884%;\n  descent-override: 27.1032%;\n  size-adjust: 106.9985%;\n  font-weight: 400;\n  font-style: normal;\n}</style>" +
         '<style id="visual-editor-theme" type="text/css">.components{' +
         "--colors-palette-text:black !important;" +
         "--colors-palette-primary-DEFAULT:hsl(0 68% 51%) !important;" +
@@ -127,6 +127,42 @@ describe("buildCssOverridesStyle", () => {
         "--fontFamily-button-fontFamily:'Adamina', 'Adamina Fallback', serif !important;" +
         "--fontFamily-h2-fontFamily:'Yext Custom', 'Yext Custom Fallback', serif !important" +
         "}</style>"
+    );
+  });
+
+  it("keeps regular and italic fallback rules with zero line gap overrides", () => {
+    const streamDocument: StreamDocument = {
+      __: {
+        theme: JSON.stringify({
+          "--fontFamily-button-fontFamily":
+            "'ABeeZee', 'ABeeZee Fallback', sans-serif",
+        }),
+      },
+    };
+
+    const result = applyTheme(streamDocument, "./", themeConfig);
+
+    expect(result).toContain(
+      `<style type="text/css">@font-face {
+  font-family: "ABeeZee Fallback";
+  src: local('Arial'), local('ArialMT');
+  ascent-override: 85.2675%;
+  descent-override: 24.2827%;
+  line-gap-override: 0%;
+  size-adjust: 107.8957%;
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "ABeeZee Fallback";
+  src: local('Arial'), local('ArialMT');
+  ascent-override: 86.5267%;
+  descent-override: 24.6413%;
+  line-gap-override: 0%;
+  size-adjust: 106.3255%;
+  font-weight: 400;
+  font-style: italic;
+}</style>`
     );
   });
 
