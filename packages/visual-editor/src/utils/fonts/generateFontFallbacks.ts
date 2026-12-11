@@ -39,7 +39,7 @@ const parseFontFallbackFace = (
   fontFaces: string,
   fontFamily: string,
   weight: number,
-  style: "regular" | "italic"
+  style: "normal" | "italic"
 ): { source: string; face: FontFallbackFace } => {
   const [, , sourceLine, ...metricLines] = fontFaces.split("\n");
   const source = sourceLine.slice("  src: ".length, -1);
@@ -103,14 +103,14 @@ const generate = async () => {
 
     for (const weight of weights) {
       const styles = config.italics
-        ? (["regular", "italic"] as const)
-        : (["regular"] as const);
+        ? (["normal", "italic"] as const)
+        : (["normal"] as const);
 
       for (const style of styles) {
         // Build the dynamic path (e.g., @capsizecss/metrics/inter/700italic)
         let variantSuffix =
-          style === "regular" ? `/${weight}` : `/${weight}${style}`;
-        if (weight === 400 && style === "regular") {
+          style === "normal" ? `/${weight}` : `/${weight}${style}`;
+        if (weight === 400 && style === "normal") {
           variantSuffix = "";
         } else if (weight === 400 && style === "italic") {
           variantSuffix = `/italic`;

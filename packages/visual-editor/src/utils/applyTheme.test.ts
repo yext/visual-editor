@@ -117,7 +117,7 @@ describe("buildCssOverridesStyle", () => {
         '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">\n' +
         '<link href="https://fonts.googleapis.com/css2?family=Adamina:wght@400&display=swap" rel="stylesheet">' +
         '<style type="text/css">@font-face {\n  font-family: "Adamina Fallback";\n  src: local(\'Georgia\');\n  ' +
-        "ascent-override: 100.1884%;\n  descent-override: 27.1032%;\n  size-adjust: 106.9985%;\n  font-weight: 400;\n  font-style: regular;\n}</style>" +
+        "ascent-override: 100.1884%;\n  descent-override: 27.1032%;\n  size-adjust: 106.9985%;\n  font-weight: 400;\n  font-style: normal;\n}</style>" +
         '<style id="visual-editor-theme" type="text/css">.components{' +
         "--colors-palette-text:black !important;" +
         "--colors-palette-primary-DEFAULT:hsl(0 68% 51%) !important;" +
@@ -151,7 +151,7 @@ describe("buildCssOverridesStyle", () => {
   line-gap-override: 0%;
   size-adjust: 107.8957%;
   font-weight: 400;
-  font-style: regular;
+  font-style: normal;
 }
 @font-face {
   font-family: "ABeeZee Fallback";

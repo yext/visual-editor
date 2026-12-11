@@ -37,7 +37,7 @@ export const formatFontFallbackFace = (
   }
   lines.push(
     `  font-weight: ${weight};`,
-    `  font-style: ${italic ? "italic" : "regular"};`,
+    `  font-style: ${italic ? "italic" : "normal"};`,
     "}"
   );
   return lines.join("\n");
