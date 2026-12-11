@@ -38,6 +38,9 @@ export const getLocalEditorManifest = async (
 
   return {
     layouts: context.layouts,
+    layoutDisplayNames: Object.fromEntries(
+      libraryLayouts.map(({ metadata }) => [metadata.id, metadata.displayName])
+    ),
     pageSetTypeByLayout: context.pageSetTypeByLayout,
     dataSourceByLayout: context.dataSourceByLayout,
     entitiesByLayout: context.entitiesByLayout,

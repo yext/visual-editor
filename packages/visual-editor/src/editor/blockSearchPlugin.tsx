@@ -13,7 +13,10 @@ import {
   SavedSectionEditorContext,
   isSavedSectionDrawerType,
 } from "../internal/components/savedSectionEditorContext.ts";
-import { SavedSectionsContext } from "../local-editor/savedSectionsStorage.tsx";
+import {
+  SavedSectionsContext,
+  type SavedSection,
+} from "../local-editor/savedSectionsStorage.tsx";
 import { pt, usePlatformTranslation } from "../utils/i18n/platform.ts";
 
 const usePuck = createUsePuck();
@@ -120,6 +123,45 @@ function BlockItem({
   );
 }
 
+function BlockCategory({
+  title,
+  contentId,
+  expanded,
+  searching,
+  onToggle,
+  children,
+}: {
+  title?: string;
+  contentId: string;
+  expanded: boolean;
+  searching: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <section className="ve-block-category" aria-label={title}>
+      {title &&
+        (searching ? (
+          <h3 className="ve-block-category-title">{title}</h3>
+        ) : (
+          <button
+            type="button"
+            className="ve-block-category-title ve-block-category-toggle"
+            aria-expanded={expanded}
+            aria-controls={contentId}
+            onClick={onToggle}
+          >
+            {title}
+            <ChevronDown size={14} aria-hidden="true" />
+          </button>
+        ))}
+      <div id={contentId} hidden={!expanded}>
+        <Drawer>{children}</Drawer>
+      </div>
+    </section>
+  );
+}
+
 /** Render the Blocks panel with a stable component identity across editor updates. */
 export function SearchableBlocks(): React.ReactElement {
   usePlatformTranslation();
@@ -175,15 +217,49 @@ export function SearchableBlocks(): React.ReactElement {
       }),
     }))
     .filter((group) => group.componentIds.length);
-  const savedTitle = savedSectionEditor
-    ? pt("savedSections", "Saved sections")
-    : "";
-  const matchingSavedSections = savedSectionEditor
-    ? (savedSections?.sections.filter((section) => {
-        const haystack = normalized(`${section.name} ${savedTitle}`);
+  const sectionsByLayout = new Map<string | undefined, SavedSection[]>();
+  for (const section of (savedSectionEditor && savedSections?.sections) || []) {
+    const { sourceLayoutId } = section;
+    const sections = sectionsByLayout.get(sourceLayoutId) ?? [];
+    sections.push(section);
+    sectionsByLayout.set(sourceLayoutId, sections);
+  }
+  const displayNames = savedSections?.layoutDisplayNames;
+  const savedTitle = pt("savedSections", "Saved sections");
+  const titleCounts = new Map<string, number>();
+  const savedGroups = Array.from(sectionsByLayout, ([layoutId, sections]) => {
+    const title = layoutId
+      ? (displayNames && Object.hasOwn(displayNames, layoutId)
+          ? displayNames[layoutId].trim()
+          : undefined) || layoutId
+      : pt("otherSavedSections", "Other saved sections");
+    titleCounts.set(title, (titleCounts.get(title) ?? 0) + 1);
+    const order = !layoutId ? 2 : layoutId === savedSections?.layoutId ? 0 : 1;
+    return { layoutId, title, sections, order };
+  })
+    .sort(
+      (left, right): number =>
+        left.order - right.order ||
+        left.title.localeCompare(right.title) ||
+        (left.layoutId ?? "").localeCompare(right.layoutId ?? "")
+    )
+    .map(({ layoutId, title, sections }, index) => ({
+      id: layoutId
+        ? `saved-layout-${encodeURIComponent(layoutId)}`
+        : "saved-legacy",
+      title:
+        layoutId && (titleCounts.get(title) ?? 0) > 1
+          ? `${title} (${layoutId})`
+          : title,
+      expanded: index === 0,
+      sections: sections.filter((section): boolean => {
+        const haystack = normalized(
+          `${section.name} ${title} ${layoutId ?? ""} ${savedTitle}`
+        );
         return terms.every((term) => haystack.includes(term));
-      }) ?? [])
-    : [];
+      }),
+    }))
+    .filter((group) => group.sections.length);
   const searching = terms.length > 0;
   const searchLabel = savedSections
     ? pt("searchSavedSections", "Search saved sections")
@@ -192,6 +268,10 @@ export function SearchableBlocks(): React.ReactElement {
     closePreview();
     setQuery("");
     input.current?.focus();
+  };
+  const toggleGroup = (groupId: string, expanded: boolean): void => {
+    closePreview();
+    setExpansion((before) => ({ ...before, [groupId]: !expanded }));
   };
   return (
     <div className="ve-block-library">
@@ -230,7 +310,7 @@ export function SearchableBlocks(): React.ReactElement {
         </div>
       </div>
       <div className="ve-block-search-results">
-        {!groups.length && !matchingSavedSections.length && (
+        {!groups.length && !savedGroups.length && (
           <p role="status" className="ve-block-search-empty">
             {savedSections && !searching
               ? pt("noSavedSections", "No saved sections yet.")
@@ -239,16 +319,19 @@ export function SearchableBlocks(): React.ReactElement {
         )}
         {savedSections &&
           savedSectionEditor &&
-          matchingSavedSections.length > 0 && (
-            <section
-              className="ve-block-category"
-              aria-labelledby={`${id}-saved`}
-            >
-              <h3 id={`${id}-saved`} className="ve-block-category-title">
-                {savedTitle}
-              </h3>
-              <Drawer>
-                {matchingSavedSections.map((section) => {
+          savedGroups.map((group) => {
+            const expanded =
+              searching || (expansion[group.id] ?? group.expanded);
+            return (
+              <BlockCategory
+                key={group.id}
+                title={group.title}
+                contentId={`${id}-${group.id}`}
+                expanded={expanded}
+                searching={searching}
+                onToggle={() => toggleGroup(group.id, expanded)}
+              >
+                {group.sections.map((section) => {
                   const sectionType =
                     savedSectionEditor.getSavedSectionType(section);
                   const canEdit =
@@ -344,60 +427,37 @@ export function SearchableBlocks(): React.ReactElement {
                     </div>
                   );
                 })}
-              </Drawer>
-            </section>
-          )}
+              </BlockCategory>
+            );
+          })}
         {groups.map((group) => {
           const expanded = searching || (expansion[group.id] ?? group.expanded);
-          const contentId = `${id}-${group.id}`;
           return (
-            <section
+            <BlockCategory
               key={group.id}
-              className="ve-block-category"
-              aria-label={group.title}
+              title={group.title}
+              contentId={`${id}-${group.id}`}
+              expanded={expanded}
+              searching={searching}
+              onToggle={() => toggleGroup(group.id, expanded)}
             >
-              {group.title &&
-                (searching ? (
-                  <h3 className="ve-block-category-title">{group.title}</h3>
-                ) : (
-                  <button
-                    type="button"
-                    className="ve-block-category-title ve-block-category-toggle"
-                    aria-expanded={expanded}
-                    aria-controls={contentId}
-                    onClick={() => {
-                      closePreview();
-                      setExpansion((before) => ({
-                        ...before,
-                        [group.id]: !expanded,
-                      }));
-                    }}
-                  >
-                    {group.title}
-                    <ChevronDown size={14} aria-hidden="true" />
-                  </button>
-                ))}
-              <div id={contentId} hidden={!expanded}>
-                <Drawer>
-                  {group.componentIds.map((componentId) => (
-                    <BlockItem
-                      key={componentId}
-                      componentId={componentId}
-                      onPreview={requestPreview}
-                      onClose={closePreview}
-                      describedBy={
-                        previewVisible && preview?.componentId === componentId
-                          ? `${id}-preview`
-                          : undefined
-                      }
-                      label={pt(
-                        config.components[componentId].label ?? componentId
-                      )}
-                    />
-                  ))}
-                </Drawer>
-              </div>
-            </section>
+              {group.componentIds.map((componentId) => (
+                <BlockItem
+                  key={componentId}
+                  componentId={componentId}
+                  onPreview={requestPreview}
+                  onClose={closePreview}
+                  describedBy={
+                    previewVisible && preview?.componentId === componentId
+                      ? `${id}-preview`
+                      : undefined
+                  }
+                  label={pt(
+                    config.components[componentId].label ?? componentId
+                  )}
+                />
+              ))}
+            </BlockCategory>
           );
         })}
       </div>

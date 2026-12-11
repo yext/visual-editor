@@ -532,6 +532,7 @@
   "opensAtTime": "Åbner kl. {{time}}",
   "opensAtTimeWeek": "Åbner kl. {{time}} {{dayOfWeek}}",
   "optional": "Valgfri",
+  "otherSavedSections": "Andre gemte sektioner",
   "outline": "Oversigt",
   "page": "Side",
   "pages": "Sider",

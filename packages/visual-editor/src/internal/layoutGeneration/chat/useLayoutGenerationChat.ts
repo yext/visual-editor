@@ -501,7 +501,11 @@ export const useLayoutGenerationChat = (
           const frozen = snapshot ?? savedSectionSource.freeze();
           const savedSections = {
             config: savedSectionSource.config,
-            sections: frozen.sections,
+            sections: isIntent
+              ? frozen.sections.filter(
+                  ({ sourceLayoutId }): boolean => sourceLayoutId === layoutId
+                )
+              : frozen.sections,
             brandLayoutRunId: canvas.brandLayoutRunId,
           };
           if (

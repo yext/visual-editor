@@ -86,6 +86,7 @@ it("when a saved section is dropped twice, then Puck inserts and records the ori
       <SavedSectionsContext.Provider
         value={{
           sections,
+          layoutId: "location",
           saveSection: (name, component): void =>
             setSections([{ id: "saved", name, component }]),
           updateSection: vi.fn(),
@@ -483,6 +484,7 @@ it("when saved landmarks are dropped, then only the matching empty root position
     <SavedSectionsContext.Provider
       value={{
         sections,
+        layoutId: "location",
         saveSection: vi.fn(),
         updateSection: vi.fn(),
         deleteSection: vi.fn(),

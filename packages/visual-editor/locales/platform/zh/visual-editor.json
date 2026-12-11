@@ -532,6 +532,7 @@
   "opensAtTime": "开放时间：{{time}}",
   "opensAtTimeWeek": "开放时间：{{time}} {{dayOfWeek}}",
   "optional": "选修的",
+  "otherSavedSections": "其他保存的部分",
   "outline": "大纲",
   "page": "页",
   "pages": "页面",

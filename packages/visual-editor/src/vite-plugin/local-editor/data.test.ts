@@ -74,6 +74,9 @@ describe("getLocalEditorDocument", () => {
     ];
     const manifest = await getLocalEditorManifest(rootDir, layouts);
     expect(manifest.layouts).toEqual(["directory-layout"]);
+    expect(manifest.layoutDisplayNames).toEqual({
+      "directory-layout": "Directory",
+    });
     expect(
       manifest.entitiesByLayout["directory-layout"].map(
         ({ entityId }) => entityId

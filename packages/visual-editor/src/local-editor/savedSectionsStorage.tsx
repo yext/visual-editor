@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { v4 as uuidv4 } from "uuid";
 import { z } from "zod";
 import { isDeepEqual } from "../utils/deepEqual.ts";
+import type { LocalEditorLayoutDefaults } from "../vite-plugin/local-editor/types.ts";
 import {
   canSaveSection,
   generatedSavedSectionId,
@@ -23,6 +24,8 @@ export class SavedSectionConflictError extends Error {
 
 export const SavedSectionsContext = React.createContext<{
   sections: SavedSection[];
+  layoutId: string;
+  layoutDisplayNames?: Record<string, string>;
   frozen?: boolean;
   saveSection: (name: string, component: ComponentData) => void;
   updateSection: (
@@ -35,11 +38,23 @@ export const SavedSectionsContext = React.createContext<{
 const savedSectionSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1),
+  sourceLayoutId: z.string().min(1).optional(),
   component: z.looseObject({
     type: z.string().min(1),
     props: z.looseObject({ id: z.string().min(1) }),
   }),
 });
+
+function readSavedSection(key: string): SavedSection | undefined {
+  try {
+    const record = savedSectionSchema.safeParse(
+      JSON.parse(window.localStorage.getItem(key) ?? "null")
+    );
+    return record.success ? record.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Read records for this route. Skip invalid records. */
 function readSavedSections(prefix: string): SavedSection[] {
@@ -49,33 +64,40 @@ function readSavedSections(prefix: string): SavedSection[] {
       if (!key.startsWith(prefix)) {
         return [];
       }
-      try {
-        const record = savedSectionSchema.safeParse(
-          JSON.parse(localStorage.getItem(key) ?? "null")
-        );
-        return record.success && key === `${prefix}${record.data.id}`
-          ? [record.data]
-          : [];
-      } catch {
-        return [];
-      }
+      const record = readSavedSection(key);
+      return record && key === `${prefix}${record.id}` ? [record] : [];
     });
   } catch {
     return [];
   }
 }
 
-/** Import a finished brand layout once. Use the same keys if a write fails and the user reopens the layout. */
+function getBrandLayoutRunId(data: unknown): string | undefined {
+  const runId = (
+    data as { root?: { props?: { brandLayoutRunId?: unknown } } } | undefined
+  )?.root?.props?.brandLayoutRunId;
+  return typeof runId === "string" && runId ? runId : undefined;
+}
+
+/**
+ * 1. Find the sections to save from the default layout.
+ * 2. Import new records until the completion receipt exists.
+ * 3. Return stored records that can recover their source layout.
+ */
 function importGeneratedSections(
   prefix: string,
   runId: string,
+  layoutId: string,
   data: Data,
-  config: Config
-): void {
+  config: Config,
+  recoverSource: boolean
+): string[] {
   const { localStorage } = window;
   const receiptKey = `${prefix}brand:${encodeURIComponent(runId)}:complete`;
-  if (localStorage.getItem(receiptKey)) {
-    return;
+  const completed = !!localStorage.getItem(receiptKey);
+  const recordsToRecover: string[] = [];
+  if (completed && !recoverSource) {
+    return recordsToRecover;
   }
 
   const entries = data.content.map((component, index) => ({
@@ -100,32 +122,70 @@ function importGeneratedSections(
     }
     const id = generatedSavedSectionId(runId, component.props.id);
     const key = `${prefix}${id}`;
-    if (localStorage.getItem(key) === null) {
+    if (!completed && localStorage.getItem(key) === null) {
       const record = savedSectionSchema.parse({
         id,
         name,
+        sourceLayoutId: layoutId,
         component: snapshotSavedSection(component, config),
       });
       localStorage.setItem(key, JSON.stringify(record));
+    } else if (recoverSource) {
+      const record = readSavedSection(key);
+      if (record?.id === id && !record.sourceLayoutId) {
+        recordsToRecover.push(id);
+      }
     }
   }
-  localStorage.setItem(receiptKey, "1");
+  if (!completed) {
+    localStorage.setItem(receiptKey, "1");
+  }
+  return recordsToRecover;
 }
 
 /** Share a saved section list across page groups and browser tabs on this route. */
 export function useSavedSections({
   routePath,
-  defaultLayout,
+  layoutId,
+  layoutDisplayNames,
+  layoutDefaults,
   config,
 }: {
   routePath: string;
-  defaultLayout?: unknown;
+  layoutId: string;
+  layoutDisplayNames?: Record<string, string>;
+  layoutDefaults?: Record<string, LocalEditorLayoutDefaults>;
   config?: Config;
 }) {
   const prefix = `visual-editor.local-editor.saved-sections.v1:${encodeURIComponent(routePath)}:`;
   const [sections, setSections] = React.useState<SavedSection[]>([]);
   const [frozen, setFrozen] = React.useState(false);
   const freezeToken = React.useRef<symbol | null>(null);
+
+  // Serialize changes to the same record across tabs when Web Locks are available.
+  const changeSection = React.useCallback(
+    async (sectionId: string, change: (key: string) => void): Promise<void> => {
+      const key = `${prefix}${sectionId}`;
+      const applyChange = (): void => {
+        // A browser lock can become available after generation starts.
+        if (freezeToken.current) {
+          throw new DOMException(
+            "Saved sections are frozen.",
+            "InvalidStateError"
+          );
+        }
+        change(key);
+        setSections(readSavedSections(prefix));
+      };
+      if (window.navigator.locks && !freezeToken.current) {
+        await window.navigator.locks.request(key, applyChange);
+      } else {
+        applyChange();
+      }
+    },
+    [prefix]
+  );
+
   const freeze = React.useCallback(() => {
     const token = Symbol();
     freezeToken.current = token;
@@ -161,29 +221,52 @@ export function useSavedSections({
   }, [prefix, frozen]);
 
   React.useEffect((): void => {
-    if (freezeToken.current) {
+    if (freezeToken.current || !layoutDefaults || !config || !layoutId) {
       return;
     }
-    const data = defaultLayout as
-      (Data & { root: { props?: { brandLayoutRunId?: unknown } } }) | undefined;
-    const runId = data?.root?.props?.brandLayoutRunId;
-    if (
-      !data ||
-      typeof runId !== "string" ||
-      !runId ||
-      !Array.isArray(data.content) ||
-      !config
-    ) {
+    const data = layoutDefaults[layoutId]?.defaultLayoutData as
+      Data | undefined;
+    const runId = getBrandLayoutRunId(data);
+    if (!data || !runId || !Array.isArray(data.content)) {
       return;
     }
     try {
-      importGeneratedSections(prefix, runId, data, config);
+      const recoverSource =
+        Object.values(layoutDefaults).filter(
+          ({ defaultLayoutData }): boolean =>
+            getBrandLayoutRunId(defaultLayoutData) === runId
+        ).length === 1;
+      const recordsToRecover = importGeneratedSections(
+        prefix,
+        runId,
+        layoutId,
+        data,
+        config,
+        recoverSource
+      );
+      for (const id of recordsToRecover) {
+        void changeSection(id, (key): void => {
+          const record = readSavedSection(key);
+          if (record?.id === id && !record.sourceLayoutId) {
+            window.localStorage.setItem(
+              key,
+              JSON.stringify({ ...record, sourceLayoutId: layoutId })
+            );
+          }
+        }).catch((error: unknown): void => {
+          if (!(
+            error instanceof DOMException && error.name === "InvalidStateError"
+          )) {
+            console.error("Cannot recover the saved section source.", error);
+          }
+        });
+      }
     } catch (error) {
       console.error("Cannot save generated sections.", error);
       toast.error("Cannot save generated sections.");
     }
     setSections(readSavedSections(prefix));
-  }, [prefix, defaultLayout, config, frozen]);
+  }, [prefix, layoutId, layoutDefaults, config, frozen, changeSection]);
 
   const saveSection = React.useCallback(
     (name: string, component: ComponentData): void => {
@@ -191,12 +274,17 @@ export function useSavedSections({
         return;
       }
       const id = uuidv4();
-      const serialized = JSON.stringify({ id, name: name.trim(), component });
+      const serialized = JSON.stringify({
+        id,
+        name: name.trim(),
+        sourceLayoutId: layoutId,
+        component,
+      });
       const record = savedSectionSchema.parse(JSON.parse(serialized));
       window.localStorage.setItem(`${prefix}${id}`, serialized);
       setSections((current): SavedSection[] => [...current, record]);
     },
-    [prefix]
+    [prefix, layoutId]
   );
 
   /** Save the new sections from a completed intent update under stable drawer Ids. */
@@ -216,6 +304,7 @@ export function useSavedSections({
             const record = savedSectionSchema.parse({
               id,
               name,
+              sourceLayoutId: layoutId,
               component: snapshotSavedSection(component, config),
             });
             window.localStorage.setItem(key, JSON.stringify(record));
@@ -228,32 +317,9 @@ export function useSavedSections({
       setSections(readSavedSections(prefix));
       return failed;
     },
-    [config, prefix]
+    [config, prefix, layoutId]
   );
 
-  // Serialize changes to the same record across tabs when Web Locks are available.
-  const changeSection = React.useCallback(
-    async (sectionId: string, change: (key: string) => void): Promise<void> => {
-      const key = `${prefix}${sectionId}`;
-      const applyChange = (): void => {
-        // A browser lock can become available after generation starts.
-        if (freezeToken.current) {
-          throw new DOMException(
-            "Saved sections are frozen.",
-            "InvalidStateError"
-          );
-        }
-        change(key);
-        setSections(readSavedSections(prefix));
-      };
-      if (window.navigator.locks && !freezeToken.current) {
-        await window.navigator.locks.request(key, applyChange);
-      } else {
-        applyChange();
-      }
-    },
-    [prefix]
-  );
   const updateSection = React.useCallback(
     (original: SavedSection, component: ComponentData): Promise<void> =>
       changeSection(original.id, (key): void => {
@@ -282,12 +348,22 @@ export function useSavedSections({
   const value = React.useMemo(
     (): NonNullable<React.ContextType<typeof SavedSectionsContext>> => ({
       sections,
+      layoutId,
+      layoutDisplayNames,
       frozen,
       saveSection,
       updateSection,
       deleteSection,
     }),
-    [sections, frozen, saveSection, updateSection, deleteSection]
+    [
+      sections,
+      layoutId,
+      layoutDisplayNames,
+      frozen,
+      saveSection,
+      updateSection,
+      deleteSection,
+    ]
   );
   return { value, freeze, saveGeneratedSections };
 }

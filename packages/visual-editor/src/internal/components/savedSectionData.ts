@@ -23,6 +23,7 @@ import { isPlainObject } from "../utils/isPlainObject.ts";
 export type SavedSection = {
   id: string;
   name: string;
+  sourceLayoutId?: string;
   component: ComponentData;
 };
 

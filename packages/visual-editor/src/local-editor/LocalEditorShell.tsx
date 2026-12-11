@@ -215,11 +215,11 @@ export const LocalEditorShell = ({
   const activeConfig = componentRegistry[selectedLayoutId];
   const savedSections = useSavedSections({
     routePath,
+    layoutId: selectedLayoutId,
+    layoutDisplayNames: manifest?.layoutDisplayNames,
     config: activeConfig,
-    defaultLayout:
-      selectedMode === "layout"
-        ? selectedLayoutDefaults?.defaultLayoutData
-        : undefined,
+    layoutDefaults:
+      selectedMode === "layout" ? manifest?.layoutDefaults : undefined,
   });
   const chat = useLayoutGenerationChat(
     generationEnvironment,

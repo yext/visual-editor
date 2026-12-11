@@ -532,6 +532,7 @@
   "opensAtTime": "{{time}}'da açılıyor",
   "opensAtTimeWeek": "{{time}} {{dayOfWeek}}'da açılıyor",
   "optional": "İsteğe bağlı",
+  "otherSavedSections": "Kaydedilen diğer bölümler",
   "outline": "Taslak",
   "page": "Sayfa",
   "pages": "Sayfa",

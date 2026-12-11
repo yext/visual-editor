@@ -448,128 +448,161 @@ vi.mock(
   })
 );
 
-it("holds the local saved Section catalog through intent clarification and commits one edit", async () => {
-  const environment = testGenerationEnvironment("/local-intent", chatConfig);
-  const template = {
-    id: "saved",
-    name: "Saved heading",
-    component: { type: "Heading", props: { id: "template", text: "Saved" } },
-  };
-  const release = vi.fn();
-  const freeze = vi.fn(() => ({ sections: [template], release }));
-  const saveGeneratedSections = vi.fn((): string[] => []);
-  const { result } = renderHook(() =>
-    useLayoutGenerationChat(environment, "layout", "layout", undefined, {
-      config: chatConfig,
-      sections: [template],
-      scopeKey: "scope",
-      freeze,
-      saveGeneratedSections,
-    })
-  );
-  let data = layout();
-  const commit = vi.fn((next: Data) => {
-    data = next;
-  });
-  act(() => {
-    result.current.canvas.attach({
-      read: () => data,
-      resolve: async (candidate) => candidate,
-      preview: (next) => {
-        data = next;
+it.each([true, false])(
+  "when an intent request needs clarification then it reuses only the active layout group (matching section: %s)",
+  async (hasMatchingSection): Promise<void> => {
+    const environment = testGenerationEnvironment("/local-intent", chatConfig);
+    const template = {
+      id: "saved",
+      name: "Saved heading",
+      sourceLayoutId: "layout",
+      component: { type: "Heading", props: { id: "template", text: "Saved" } },
+    };
+    const matchingSections = hasMatchingSection ? [template] : [];
+    const sections = [
+      ...matchingSections,
+      {
+        id: "other",
+        name: "Other layout heading",
+        sourceLayoutId: "other-layout",
+        component: {
+          type: "Heading",
+          props: { id: "other-template", text: "Other" },
+        },
       },
-      validate: () => {},
-      commit,
-      materializeFullPageUpdate: (baseline, step) =>
-        applyFullPageUpdateStep(environment.catalog, baseline, step),
-      preserveSectionResolution: (resolved) => resolved,
+      {
+        id: "legacy",
+        name: "Ungrouped heading",
+        component: {
+          type: "Heading",
+          props: { id: "legacy-template", text: "Legacy" },
+        },
+      },
+    ];
+    const release = vi.fn();
+    const freeze = vi.fn(() => ({ sections, release }));
+    const saveGeneratedSections = vi.fn((): string[] => []);
+    const { result } = renderHook(() =>
+      useLayoutGenerationChat(environment, "layout", "layout", undefined, {
+        config: chatConfig,
+        sections,
+        scopeKey: "scope",
+        freeze,
+        saveGeneratedSections,
+      })
+    );
+    let data = layout();
+    const commit = vi.fn((next: Data) => {
+      data = next;
     });
-  });
-  const execute = vi.mocked(executeGeneration);
-  execute.mockReset();
-  execute
-    .mockResolvedValueOnce({
-      type: "fullPageUpdated",
-      text: "",
-      result: {
-        action: "clarification",
-        question: "What should the headline say?",
-      },
-    })
-    .mockResolvedValueOnce({
-      type: "fullPageUpdated",
-      text: "Added the heading.",
-      result: {
-        action: "fullPageUpdate",
-        steps: [
-          {
-            kind: "insert",
-            collection: { ownerId: "main", slotPath: "/content" },
-            anchor: { position: "end" },
-            sections: [
-              {
-                type: "Heading",
-                props: {
-                  id: "copy",
-                  text: "Welcome",
-                  savedSectionId: template.id,
-                },
-              },
-              {
-                type: "Heading",
-                props: {
-                  id: "generated-guide",
-                  text: "Prepare for your visit",
-                  savedSectionName: "Visit Guide",
-                  savedSectionId: intentSavedSectionId("generated-guide"),
-                },
-              },
-            ],
-          },
-        ],
-      },
+    act(() => {
+      result.current.canvas.attach({
+        read: () => data,
+        resolve: async (candidate) => candidate,
+        preview: (next) => {
+          data = next;
+        },
+        validate: () => {},
+        commit,
+        materializeFullPageUpdate: (baseline, step) =>
+          applyFullPageUpdateStep(environment.catalog, baseline, step),
+        preserveSectionResolution: (resolved) => resolved,
+      });
     });
-  await act(async () => {
-    await result.current.generateIntent("Create a welcome page");
-  });
-  expect(result.current.isAwaitingPageClarification).toBe(true);
-  expect(release).not.toHaveBeenCalled();
-  expect(commit).not.toHaveBeenCalled();
-  expect(saveGeneratedSections).not.toHaveBeenCalled();
-  await act(async () => {
-    await result.current.send("Welcome");
-  });
-  expect(freeze).toHaveBeenCalledOnce();
-  expect(release).toHaveBeenCalledOnce();
-  expect(result.current.isAwaitingPageClarification).toBe(false);
-  expect(
-    execute.mock.calls.map(([request, context]) => [
-      request.mode,
-      context.savedSections?.sections,
-    ])
-  ).toEqual([
-    ["fullPageUpdate", [template]],
-    ["fullPageUpdate", [template]],
-  ]);
-  expect(
-    execute.mock.calls[1][0].messages.map(({ content }) => content)
-  ).toEqual([
-    "Create a welcome page",
-    "What should the headline say?",
-    "Welcome",
-  ]);
-  expect(commit).toHaveBeenCalledOnce();
-  expect(saveGeneratedSections).toHaveBeenCalledExactlyOnceWith([
-    data.content[0].props.content[2],
-  ]);
-  expect(commit.mock.invocationCallOrder[0]).toBeLessThan(
-    saveGeneratedSections.mock.invocationCallOrder[0]
-  );
-  expect(release.mock.invocationCallOrder[0]).toBeLessThan(
-    saveGeneratedSections.mock.invocationCallOrder[0]
-  );
-  expect(data.content[0].props.content[1].props.text).toBe("Welcome");
-});
+    const execute = vi.mocked(executeGeneration);
+    execute.mockReset();
+    execute
+      .mockResolvedValueOnce({
+        type: "fullPageUpdated",
+        text: "",
+        result: {
+          action: "clarification",
+          question: "What should the headline say?",
+        },
+      })
+      .mockResolvedValueOnce({
+        type: "fullPageUpdated",
+        text: "Added the heading.",
+        result: {
+          action: "fullPageUpdate",
+          steps: [
+            {
+              kind: "insert",
+              collection: { ownerId: "main", slotPath: "/content" },
+              anchor: { position: "end" },
+              sections: [
+                ...(hasMatchingSection
+                  ? [
+                      {
+                        type: "Heading",
+                        props: {
+                          id: "copy",
+                          text: "Welcome",
+                          savedSectionId: template.id,
+                        },
+                      },
+                    ]
+                  : []),
+                {
+                  type: "Heading",
+                  props: {
+                    id: "generated-guide",
+                    text: "Welcome. Prepare for your visit.",
+                    savedSectionName: "Visit Guide",
+                    savedSectionId: intentSavedSectionId("generated-guide"),
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      });
+    await act(async () => {
+      await result.current.generateIntent("Create a welcome page");
+    });
+    expect(result.current.isAwaitingPageClarification).toBe(true);
+    expect(release).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
+    expect(saveGeneratedSections).not.toHaveBeenCalled();
+    await act(async () => {
+      await result.current.send("Welcome");
+    });
+    expect(freeze).toHaveBeenCalledOnce();
+    expect(release).toHaveBeenCalledOnce();
+    expect(result.current.isAwaitingPageClarification).toBe(false);
+    expect(
+      execute.mock.calls.map(([request, context]) => [
+        request.mode,
+        context.savedSections?.sections,
+      ])
+    ).toEqual([
+      ["fullPageUpdate", matchingSections],
+      ["fullPageUpdate", matchingSections],
+    ]);
+    expect(
+      execute.mock.calls[1][0].messages.map(({ content }) => content)
+    ).toEqual([
+      "Create a welcome page",
+      "What should the headline say?",
+      "Welcome",
+    ]);
+    expect(commit).toHaveBeenCalledOnce();
+    const updatedSections = data.content[0].props.content as Data["content"];
+    expect(updatedSections).toHaveLength(hasMatchingSection ? 3 : 2);
+    expect(saveGeneratedSections).toHaveBeenCalledExactlyOnceWith([
+      updatedSections.at(-1),
+    ]);
+    expect(commit.mock.invocationCallOrder[0]).toBeLessThan(
+      saveGeneratedSections.mock.invocationCallOrder[0]
+    );
+    expect(release.mock.invocationCallOrder[0]).toBeLessThan(
+      saveGeneratedSections.mock.invocationCallOrder[0]
+    );
+    expect(updatedSections[1].props.text).toBe(
+      hasMatchingSection ? "Welcome" : "Welcome. Prepare for your visit."
+    );
+  }
+);
 
 it("when the saved-section assistant has no selection then it edits the draft root's children", async () => {
   const current = setup(undefined, false, true);
