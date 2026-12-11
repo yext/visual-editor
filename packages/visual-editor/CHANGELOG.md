@@ -1,3 +1,10 @@
+#### 2.0.1 (2026-12-11)
+
+##### Bug Fixes
+
+- compact font fallback data ([#1410](https://github.com/yext/visual-editor/pull/1410)) ([a9017318](https://github.com/yext/visual-editor/commit/a901731851fb258c183dee932ee1d1f6776604b0))
+- invalid font field value triggers react error ([#1409](https://github.com/yext/visual-editor/pull/1409)) ([272444d3](https://github.com/yext/visual-editor/commit/272444d39af966da5e457d4dfcb73448d636ef8b))
+
 #### 2.0.0 (2026-12-07)
 
 ##### Chores
