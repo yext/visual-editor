@@ -859,7 +859,10 @@ it.each(["cancel", "transport"] as const)(
         savedSectionId: intentSavedSectionId("retained"),
       },
     };
-    const applied = Promise.withResolvers<void>();
+    let signalApplied!: () => void;
+    const applied = new Promise<void>((resolve): void => {
+      signalApplied = resolve;
+    });
     vi.mocked(executeGeneration).mockImplementationOnce(
       async (_request, _environment, signal, _id, _reveal, onStep) => {
         await onStep!(
@@ -883,7 +886,7 @@ it.each(["cancel", "transport"] as const)(
           0
         );
         await onStep!({ kind: "remove", sectionId: "discarded" }, 1);
-        applied.resolve();
+        signalApplied();
         if (reason === "cancel") {
           await new Promise<void>((resolve) =>
             signal.addEventListener("abort", () => resolve(), { once: true })
@@ -894,7 +897,7 @@ it.each(["cancel", "transport"] as const)(
     );
     await act(async (): Promise<void> => {
       const turn = result.current.generateIntent("Add a guide");
-      await applied.promise;
+      await applied;
       if (reason === "cancel") {
         result.current.cancel();
       }

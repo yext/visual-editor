@@ -522,12 +522,15 @@ it("when intent generation streams a catering comparison, then the applied page 
     ],
   };
   let appliedPage = page;
-  const removed = Promise.withResolvers<void>();
+  let signalRemoval!: () => void;
+  const removed = new Promise<void>((resolve): void => {
+    signalRemoval = resolve;
+  });
   const applyFullPageUpdate = vi.fn(
     async (step: FullPageUpdateStep): Promise<void> => {
       appliedPage = applyFullPageUpdateStep(cateringCatalog, appliedPage, step);
       if (step.kind === "remove") {
-        removed.resolve();
+        signalRemoval();
       }
     }
   );
@@ -582,7 +585,7 @@ it("when intent generation streams a catering comparison, then the applied page 
             type: "response.output_text.delta",
             delta: output.slice(0, split),
           });
-          await removed.promise;
+          await removed;
           expect(applyFullPageUpdate).toHaveBeenCalledOnce();
           expect(appliedPage.content[0].props.content).toEqual([first]);
           send({
