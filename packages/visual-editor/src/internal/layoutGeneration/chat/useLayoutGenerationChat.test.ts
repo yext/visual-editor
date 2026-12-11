@@ -818,3 +818,92 @@ it("when the entity changes on the same layout then chat clears the pending crea
   expect(current.result.current.messages).toEqual([]);
   expect(current.commit).not.toHaveBeenCalled();
 });
+
+it.each(["cancel", "transport"] as const)(
+  "when an intent update stops then only retained generated sections are saved (%s)",
+  async (reason): Promise<void> => {
+    const environment = testGenerationEnvironment("/local-intent", chatConfig);
+    const release = vi.fn();
+    const saveGeneratedSections = vi.fn((): string[] => []);
+    const { result } = renderHook(() =>
+      useLayoutGenerationChat(environment, "layout", "layout", undefined, {
+        config: chatConfig,
+        sections: [],
+        scopeKey: "scope",
+        freeze: () => ({ sections: [], release }),
+        saveGeneratedSections,
+      })
+    );
+    let data = layout();
+    const commit = vi.fn();
+    act((): void => {
+      result.current.canvas.attach({
+        read: () => data,
+        resolve: async (candidate) => candidate,
+        preview: (next) => {
+          data = next;
+        },
+        validate: () => {},
+        commit,
+        materializeFullPageUpdate: (baseline, step) =>
+          applyFullPageUpdateStep(environment.catalog, baseline, step),
+        preserveSectionResolution: (resolved) => resolved,
+      });
+    });
+    const retained = {
+      type: "Heading",
+      props: {
+        id: "retained",
+        text: "Retained",
+        savedSectionName: "Retained",
+        savedSectionId: intentSavedSectionId("retained"),
+      },
+    };
+    const applied = Promise.withResolvers<void>();
+    vi.mocked(executeGeneration).mockImplementationOnce(
+      async (_request, _environment, signal, _id, _reveal, onStep) => {
+        await onStep!(
+          {
+            kind: "insert",
+            collection: { ownerId: "main", slotPath: "/content" },
+            anchor: { position: "end" },
+            sections: [
+              retained,
+              {
+                type: "Heading",
+                props: {
+                  id: "discarded",
+                  text: "Discarded",
+                  savedSectionName: "Discarded",
+                  savedSectionId: intentSavedSectionId("discarded"),
+                },
+              },
+            ],
+          },
+          0
+        );
+        await onStep!({ kind: "remove", sectionId: "discarded" }, 1);
+        applied.resolve();
+        if (reason === "cancel") {
+          await new Promise<void>((resolve) =>
+            signal.addEventListener("abort", () => resolve(), { once: true })
+          );
+        }
+        throw new GenerationError("Connection closed", false, true);
+      }
+    );
+    await act(async (): Promise<void> => {
+      const turn = result.current.generateIntent("Add a guide");
+      await applied.promise;
+      if (reason === "cancel") {
+        result.current.cancel();
+      }
+      await turn;
+    });
+    expect(commit).toHaveBeenCalledOnce();
+    expect(saveGeneratedSections).toHaveBeenCalledExactlyOnceWith([retained]);
+    expect(release.mock.invocationCallOrder[0]).toBeLessThan(
+      saveGeneratedSections.mock.invocationCallOrder[0]
+    );
+  }
+);

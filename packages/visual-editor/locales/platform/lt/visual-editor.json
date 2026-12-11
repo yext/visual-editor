@@ -388,6 +388,7 @@
   "kilometer_other": "kilometrų",
   "knowledgeGraphContent": "Žinių grafiko turinys",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "Pritaikykite puslapį pagal tikslą",
     "applicationStopped": "Atšaukta prieš pritaikant bet kokius pakeitimus",
     "appliedSuccessfully": "Pritaikyta sėkmingai.",
     "applyingLayout": "Taikomas išdėstymas…",

@@ -75,7 +75,33 @@ export function compileSavedSectionPage(
 ): CompiledGenerationRequest {
   const data = pageData(currentData);
   const destination = getSavedSectionDestination(data, source.config);
-  const eligible = getCompatibleSavedSections(source, currentData);
+  const ownerId = destination?.parentId ?? null;
+  const owner = data.content.find(({ props }): boolean => props.id === ownerId);
+  const inventory = buildEditInventory(catalog, currentData);
+  const collection = inventory.collections.find(
+    (entry): boolean =>
+      entry.ownerId === ownerId &&
+      entry.slotPath === (ownerId ? "/content" : null)
+  );
+  const writable =
+    !!destination &&
+    !owner?.readOnly?.content &&
+    (!owner ||
+      (catalog.data.components[owner.type]?.permissions?.edit !== false &&
+        catalog.data.components[owner.type]?.permissions?.insert !== false));
+  const matchingTemplates = new Map(
+    (destination
+      ? source.sections.filter(({ component }): boolean =>
+          isSavedSectionCompatible(component, source.config, destination)
+        )
+      : []
+    ).map((entry) => [entry.id, entry])
+  );
+  const eligible = getCompatibleSavedSections(source, currentData).filter(
+    ({ component }): boolean =>
+      mode === "create" ||
+      (writable && !!collection?.allowedInsertionTypes.includes(component.type))
+  );
   const templates = new Map(eligible.map((entry) => [entry.id, entry]));
   const existing = (destination?.items ?? []).slice(
     destination?.startIndex,
@@ -84,7 +110,6 @@ export function compileSavedSectionPage(
   const current = new Map(
     existing.map((component) => [component.props.id as string, component])
   );
-  const inventory = buildEditInventory(catalog, currentData);
   const sectionFields = (component: Data["content"][number]) =>
     getSavedSectionFields(catalog, component, entityFields);
   const existingTemplates = new Map(
@@ -96,12 +121,20 @@ export function compileSavedSectionPage(
           : generatedSectionName && source.brandLayoutRunId
             ? generatedSavedSectionId(source.brandLayoutRunId, id)
             : undefined;
-      const template = sourceId ? templates.get(sourceId) : undefined;
+      const template = sourceId ? matchingTemplates.get(sourceId) : undefined;
       return template ? [[id as string, template] as const] : [];
     })
   );
   const templateFields = new Map(
-    eligible.map(({ id, component }) => [id, sectionFields(component)])
+    eligible.map(({ id, component }) => [
+      id,
+      getSavedSectionFields(
+        catalog,
+        component,
+        entityFields,
+        mode === "create" ? "create" : "copy"
+      ),
+    ])
   );
   const existingFields = new Map(
     existing
@@ -221,7 +254,12 @@ export function compileSavedSectionPage(
   const add = ({ templateId, edits }: z.infer<typeof selection>) => {
     const template = templates.get(templateId)!;
     const component = clone(template.component);
-    sectionFields(component).apply(edits);
+    getSavedSectionFields(
+      catalog,
+      component,
+      entityFields,
+      mode === "create" ? "create" : "copy"
+    ).apply(edits);
     component.props.savedSectionName = template.name;
     component.props.savedSectionId = template.id;
     const copy = copySavedSection(reserved, source.config, component);
@@ -314,25 +352,17 @@ export function compileSavedSectionPage(
       requireExplicitContent: true,
     }
   );
-  const ownerId = destination?.parentId ?? null;
-  const collection = inventory.collections.find(
-    (entry): boolean =>
-      entry.ownerId === ownerId &&
-      entry.slotPath === (ownerId ? "/content" : null)
-  );
-  const owner = data.content.find(({ props }): boolean => props.id === ownerId);
-  const compositionTypes =
-    destination && !owner?.readOnly?.content
-      ? (collection?.allowedInsertionTypes ?? []).filter(
-          (type): boolean =>
-            catalog.data.components[type].permissions?.insert !== false &&
-            isSavedSectionCompatible(
-              { type, props: { id: type } },
-              source.config,
-              destination
-            )
-        )
-      : [];
+  const compositionTypes = writable
+    ? (collection?.allowedInsertionTypes ?? []).filter(
+        (type): boolean =>
+          catalog.data.components[type].permissions?.insert !== false &&
+          isSavedSectionCompatible(
+            { type, props: { id: type } },
+            source.config,
+            destination
+          )
+      )
+    : [];
   const composition = z.strictObject({
     name: z
       .string()
@@ -499,10 +529,16 @@ export function compileSavedSectionPage(
   const steps = z.union([keep, remove, reorder, update, insert, replace]);
   const modelSteps: z.ZodType[] = [];
   const removable = inventory.components.filter(
-    (item) => current.has(item.componentId) && item.canRemove
+    (item) =>
+      current.has(item.componentId) &&
+      item.canRemove &&
+      catalog.data.components[item.type]?.permissions?.delete !== false
   );
   const movable = inventory.components.filter(
-    (item) => current.has(item.componentId) && item.canReorder
+    (item) =>
+      current.has(item.componentId) &&
+      item.canReorder &&
+      catalog.data.components[item.type]?.permissions?.drag !== false
   );
   if (current.size) {
     modelSteps.push(keep.extend({ sectionId: z.enum([...current.keys()]) }));
@@ -602,12 +638,17 @@ export function compileSavedSectionPage(
       }
       updated.add(wire.sectionId);
       const section = clone(current.get(wire.sectionId)!);
-      const componentIds = sectionFields(section).apply(wire.edits);
+      const fields = sectionFields(section);
+      fields.apply(wire.edits);
       step = {
         kind: "update",
         sectionId: wire.sectionId,
-        section: { type: section.type, props: section.props },
-        componentIds,
+        entityFields,
+        edits: wire.edits.map(({ fieldId, value }) => {
+          const { componentId, componentType, path, bindingOptions } =
+            fields.context[fieldId - 1];
+          return { componentId, componentType, path, bindingOptions, value };
+        }),
       };
     } else if (wire.kind === "replace") {
       step = { ...wire, sections: wire.sections.map(addIntentSection) };

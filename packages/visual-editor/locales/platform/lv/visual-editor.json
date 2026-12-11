@@ -386,6 +386,7 @@
   "kilometer_other": "kilometri",
   "knowledgeGraphContent": "Zināšanu grafika saturs",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "Pielāgojiet lapu nolūkam",
     "applicationStopped": "Atcelts pirms jebkādu izmaiņu piemērošanas",
     "appliedSuccessfully": "Veiksmīgi pielietots.",
     "applyingLayout": "Notiek izkārtojuma lietošana…",

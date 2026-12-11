@@ -388,6 +388,7 @@
   "kilometer_other": "kilometrů",
   "knowledgeGraphContent": "Obsah grafu znalostí",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "Přizpůsobte stránku záměru",
     "applicationStopped": "Zrušeno před použitím jakýchkoli změn",
     "appliedSuccessfully": "Úspěšně aplikováno.",
     "applyingLayout": "Používá se rozvržení…",

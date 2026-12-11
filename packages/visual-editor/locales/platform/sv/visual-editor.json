@@ -386,6 +386,7 @@
   "kilometer_other": "kilometer",
   "knowledgeGraphContent": "Kunskapgrafinnehåll",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "Anpassa sidan till syftet",
     "applicationStopped": "Avbrutet innan några ändringar tillämpades",
     "appliedSuccessfully": "Används framgångsrikt.",
     "applyingLayout": "Tillämpar layout...",

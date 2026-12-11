@@ -81,11 +81,16 @@ const placeholders = new Set([
 export function getSavedSectionFields(
   catalog: PuckGenerationCatalog,
   section: SavedComponent,
-  entityFields?: StreamFields
+  entityFields?: StreamFields,
+  mode: "existing" | "copy" | "create" = "existing"
 ) {
   const targets: Target[] = [];
   const clearPlaceholders: (() => string | undefined)[] = [];
-  const cardSources: { component: SavedComponent; linked: boolean }[] = [];
+  const cardSources: {
+    component: SavedComponent;
+    path: string;
+    linked: boolean;
+  }[] = [];
 
   walkAuthored(
     catalog,
@@ -102,6 +107,7 @@ export function getSavedSectionFields(
       if (config.generation.slottedItemSource) {
         cardSources.push({
           component,
+          path: componentPath,
           linked: isLinkedSource(component.props),
         });
       }
@@ -140,14 +146,21 @@ export function getSavedSectionFields(
             content(value, index, `${path}/${index}`, allowScalar, entityField)
           );
         } else if (isPlainObject(value) && typeof value.html === "string") {
+          // Plain-prose edits cannot reproduce inline formatting or links.
+          if (!/^(?:<p>[^<>]*<\/p>|[^<>]*)$/.test(value.html.trim())) {
+            return;
+          }
+          const prose = richTextHtmlToPlainText(value.html);
           add(
             `${path}/html`,
-            richTextHtmlToPlainText(value.html),
+            prose,
             (next) => {
               if (typeof next !== "string") {
                 throw new Error(`Invalid rich text at ${path}.`);
               }
-              record[key] = { ...value, ...getDefaultRTF(next) };
+              if (next !== prose) {
+                record[key] = { ...value, ...getDefaultRTF(next) };
+              }
             },
             undefined,
             entityField,
@@ -158,7 +171,10 @@ export function getSavedSectionFields(
             Object.hasOwn(value, "hasLocalizedValue") ||
             Object.hasOwn(value, "defaultValue");
           for (const child of Object.keys(value)) {
-            if (!identityKeys.has(child)) {
+            if (
+              !identityKeys.has(child) &&
+              (mode !== "create" || !localized || child === "defaultValue")
+            ) {
               content(
                 value,
                 child,
@@ -177,7 +193,7 @@ export function getSavedSectionFields(
             typeof value === "number" ||
             typeof value === "boolean")
         ) {
-          if (typeof value === "string") {
+          if (mode !== "existing" && typeof value === "string") {
             clearPlaceholders.push(() => {
               if (!entityField || entityField.constantValueEnabled) {
                 const text = record[key];
@@ -211,7 +227,8 @@ export function getSavedSectionFields(
         definitions: Fields,
         props: Record<string, unknown>,
         path: string,
-        source?: Record<string, unknown>
+        source?: Record<string, unknown>,
+        sourceOptions?: () => string[]
       ) => {
         for (const [key, field] of Object.entries(definitions)) {
           if (identityKeys.has(key) || (!path && component.readOnly?.[key])) {
@@ -220,19 +237,22 @@ export function getSavedSectionFields(
           const value = props[key];
           const next = `${path}/${key}`;
           if (field.type === "object" && isPlainObject(value)) {
-            fields(field.objectFields, value, next, source);
+            fields(field.objectFields, value, next, source, sourceOptions);
           } else if (field.type === "array" && Array.isArray(value)) {
             value.forEach((item, index) => {
               if (isPlainObject(item)) {
-                fields(field.arrayFields, item, `${next}/${index}`, source);
+                fields(
+                  field.arrayFields,
+                  item,
+                  `${next}/${index}`,
+                  source,
+                  sourceOptions
+                );
               }
             });
           } else if (field.type === "entityField" && isPlainObject(value)) {
-            const options = () => {
-              if (
-                !entityFields ||
-                (source && (typeof source.field !== "string" || !source.field))
-              ) {
+            const options = (sourceField?: string): string[] => {
+              if (!entityFields || (source && !sourceField)) {
                 return [];
               }
               return [
@@ -241,13 +261,17 @@ export function getSavedSectionFields(
                     entityFields,
                     field.filter,
                     undefined,
-                    source?.field as string | undefined
+                    sourceField
                   ).map((item) => item.name)
                 ),
               ].sort();
             };
             if (!field.fixedRepeatedField) {
-              const bindingOptions: (string | null)[] = options();
+              const bindingOptions: (string | null)[] = source
+                ? [
+                    ...new Set((sourceOptions?.() ?? []).flatMap(options)),
+                  ].sort()
+                : options();
               if (!field.disableConstantValueToggle) {
                 bindingOptions.unshift(null);
               }
@@ -267,7 +291,11 @@ export function getSavedSectionFields(
                       value.constantValueEnabled = true;
                     } else if (
                       binding !== undefined &&
-                      (!source || options().includes(binding))
+                      (!source ||
+                        (!source.constantValueEnabled &&
+                          options(source.field as string | undefined).includes(
+                            binding
+                          )))
                     ) {
                       value.field = binding;
                       value.constantValueEnabled = false;
@@ -303,7 +331,20 @@ export function getSavedSectionFields(
                 field.repeated.mappingFields,
                 value.mappings,
                 `${next}/mappings`,
-                value
+                value,
+                (): string[] =>
+                  field.fixedRepeatedField
+                    ? typeof value.field === "string"
+                      ? [value.field]
+                      : []
+                    : [
+                        ...new Set([
+                          ...options(),
+                          ...(typeof value.field === "string"
+                            ? [value.field]
+                            : []),
+                        ]),
+                      ]
               );
             }
           } else if (
@@ -399,13 +440,32 @@ export function getSavedSectionFields(
         )
       );
       // Parent source bindings precede their mappings even if the model lists them later.
-      checked.sort((a, b) => a.target.path.length - b.target.path.length);
+      checked.sort(
+        (a, b) =>
+          Number(!!a.target.inactiveUntilManual) -
+            Number(!!b.target.inactiveUntilManual) ||
+          Number(!!b.target.bindingOptions) -
+            Number(!!a.target.bindingOptions) ||
+          a.target.path.length - b.target.path.length
+      );
       for (const { target, value } of checked) {
+        if (
+          target.inactiveUntilManual &&
+          cardSources.some(
+            ({ component, path }): boolean =>
+              target.componentPath.startsWith(
+                `${path}/props/manualSlots/CardSlot/`
+              ) && isLinkedSource(component.props)
+          )
+        ) {
+          throw new Error(
+            "Select a manual list source before editing its backup cards."
+          );
+        }
         target.apply(value);
         const field = target.entityField;
         if (
           field &&
-          value !== target.value &&
           !explicitBindings.has(field) &&
           !field.constantValueEnabled &&
           field.field
@@ -424,6 +484,9 @@ export function getSavedSectionFields(
         return [...affected];
       }
       for (const { component, linked } of cardSources.reverse()) {
+        if (!affected.has(component.props.id)) {
+          continue;
+        }
         const { props } = component;
         const nextLinked = isLinkedSource(props);
         if (linked !== nextLinked) {

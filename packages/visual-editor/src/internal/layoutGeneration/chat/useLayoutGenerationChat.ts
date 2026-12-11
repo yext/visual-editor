@@ -83,7 +83,9 @@ export const useLayoutGenerationChat = (
   const history = React.useRef<ConversationMessage[]>([]);
   const fullPageUpdatePending = React.useRef(false);
   const activeRequest = React.useRef<AbortController | null>(null);
-  const finalizeCancelled = React.useRef<(() => void) | null>(null);
+  const finalizeCancelled = React.useRef<
+    ((saveRetained: boolean) => void) | null
+  >(null);
   const diagnostics = React.useRef<Record<string, unknown>>({});
   const diagnosticSequence = React.useRef(0);
 
@@ -126,39 +128,44 @@ export const useLayoutGenerationChat = (
     setAwaitingPageClarification(false);
   }, []);
 
-  const cancel = React.useCallback(() => {
-    releaseLocalPageRequest();
-    fullPageUpdatePending.current = false;
-    activeRequest.current?.abort();
-    canvas.finish();
-    if (finalizeCancelled.current) {
-      finalizeCancelled.current();
-    } else {
-      setMessages(previousMessagesRef.current);
-    }
-    finalizeCancelled.current = null;
-    activeRequest.current = null;
-    setIsStreaming(false);
-    setIsGeneratingPage(false);
-    setIsPlanningIntentPage(false);
-  }, [canvas, releaseLocalPageRequest]);
+  const stop = React.useCallback(
+    (saveRetained: boolean) => {
+      releaseLocalPageRequest();
+      fullPageUpdatePending.current = false;
+      activeRequest.current?.abort();
+      canvas.finishFullPageUpdate();
+      if (finalizeCancelled.current) {
+        finalizeCancelled.current(saveRetained);
+      } else {
+        setMessages(previousMessagesRef.current);
+      }
+      canvas.finish();
+      finalizeCancelled.current = null;
+      activeRequest.current = null;
+      setIsStreaming(false);
+      setIsGeneratingPage(false);
+      setIsPlanningIntentPage(false);
+    },
+    [canvas, releaseLocalPageRequest]
+  );
+  const cancel = React.useCallback((): void => stop(true), [stop]);
   canvas.onError = (cause) => {
-    cancel();
+    stop(false);
     reportError(cause);
   };
 
   const clear = React.useCallback(() => {
-    cancel();
+    stop(false);
     history.current = [];
     previousMessagesRef.current = [];
     setMessages([]);
     setError(null);
-  }, [cancel]);
+  }, [stop]);
 
   React.useLayoutEffect(() => {
     canvas.restoreSelectionContext();
     clear();
-    return () => cancel();
+    return () => stop(false);
   }, [
     environment?.model,
     environment?.transport,
@@ -166,7 +173,7 @@ export const useLayoutGenerationChat = (
     scopeKey,
     canvas,
     clear,
-    cancel,
+    stop,
   ]);
 
   const localPageScope = savedSectionSource?.scopeKey;
@@ -234,6 +241,7 @@ export const useLayoutGenerationChat = (
     let plan: SectionEditPlan | undefined;
     let createdSections = 0;
     let fullPageUpdatedSteps = 0;
+    const generatedIds = new Set<string>();
     const taskOutcomes = new Map<string, SectionTaskOutcome>();
     let completed = false;
 
@@ -382,16 +390,47 @@ export const useLayoutGenerationChat = (
       return [...progress.values()];
     };
 
-    finalizeCancelled.current = () => {
+    const saveGeneratedSections = (text: string): string => {
+      if (
+        !generatedIds.size ||
+        !savedSectionSource?.saveGeneratedSections ||
+        !canvas.ready ||
+        activeRequest.current !== controller
+      ) {
+        return text;
+      }
+      const data = { root: {}, ...canvas.read() } as Data;
+      const generated = getSavedSectionDestination(
+        data,
+        savedSectionSource.config
+      )?.items.filter(({ props }): boolean => generatedIds.has(props.id));
+      if (!generated?.length) {
+        return text;
+      }
+      releaseLocalPageRequest();
+      const failed = savedSectionSource.saveGeneratedSections(generated);
+      return [
+        text,
+        ...failed.map(
+          (name): string =>
+            `${pt("failedToSaveSection", "Cannot save this section.")} ${name}`
+        ),
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+    };
+
+    finalizeCancelled.current = (saveRetained): void => {
       if (updatingFullPage) {
+        const text = pt(
+          "layoutGenerationChat.fullPageUpdateCancelled",
+          "Page update cancelled. Steps completed: {{count}}. Remaining sections kept.",
+          {
+            count: fullPageUpdatedSteps,
+          }
+        );
         complete(
-          pt(
-            "layoutGenerationChat.fullPageUpdateCancelled",
-            "Page update cancelled. Steps completed: {{count}}. Remaining sections kept.",
-            {
-              count: fullPageUpdatedSteps,
-            }
-          ),
+          saveRetained ? saveGeneratedSections(text) : text,
           finishFullPageUpdateProgress("cancelled")
         );
       } else if (plan) {
@@ -575,7 +614,6 @@ export const useLayoutGenerationChat = (
           pt("layoutGenerationChat.fullPageUpdateInProgress", "Updating page…")
         );
         diagnostics.current.phase = "fullPageUpdate";
-        const generatedIds = new Set<string>();
         const result = await runFullPageUpdate({
           ...turn,
           canvas,
@@ -679,35 +717,9 @@ export const useLayoutGenerationChat = (
           fullPageUpdatePending.current = result.clarification;
           awaitingPageClarification =
             result.clarification && !!localPageRequest.current;
-          let text = result.text;
-          if (
-            !result.clarification &&
-            generatedIds.size &&
-            savedSectionSource?.saveGeneratedSections
-          ) {
-            const data = { root: {}, ...canvas.read() } as Data;
-            const destination = getSavedSectionDestination(
-              data,
-              savedSectionSource.config
-            );
-            const generated =
-              destination?.items.filter(({ props }): boolean =>
-                generatedIds.has(props.id)
-              ) ?? [];
-            releaseLocalPageRequest();
-            const failed = savedSectionSource.saveGeneratedSections(generated);
-            if (failed.length) {
-              text = [
-                text,
-                ...failed.map(
-                  (name): string =>
-                    `${pt("failedToSaveSection", "Cannot save this section.")} ${name}`
-                ),
-              ]
-                .filter(Boolean)
-                .join("\n\n");
-            }
-          }
+          const text = result.clarification
+            ? result.text
+            : saveGeneratedSections(result.text);
           complete(
             text,
             result.clarification ? [] : finishFullPageUpdateProgress("skipped")
@@ -872,16 +884,7 @@ export const useLayoutGenerationChat = (
       }
 
       if (updatingFullPage) {
-        complete(
-          pt(
-            "layoutGenerationChat.fullPageUpdateCancelled",
-            "Page update cancelled. Steps completed: {{count}}. Remaining sections kept.",
-            {
-              count: fullPageUpdatedSteps,
-            }
-          ),
-          finishFullPageUpdateProgress("cancelled")
-        );
+        finalizeCancelled.current?.(true);
       } else if (plan) {
         completeEdits(
           pt("layoutGenerationChat.requestCancelled", "Request cancelled.")

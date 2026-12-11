@@ -328,7 +328,15 @@ export function useSavedSections({
           throw new SavedSectionConflictError("deleted");
         }
         const current = savedSectionSchema.safeParse(JSON.parse(stored));
-        if (!current.success || !isDeepEqual(current.data, original)) {
+        if (
+          !current.success ||
+          !isDeepEqual(current.data, {
+            ...original,
+            ...(current.data.sourceLayoutId && {
+              sourceLayoutId: current.data.sourceLayoutId,
+            }),
+          })
+        ) {
           throw new SavedSectionConflictError("changed");
         }
         const serialized = JSON.stringify({ ...current.data, component });

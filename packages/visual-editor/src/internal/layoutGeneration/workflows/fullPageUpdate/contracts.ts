@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { StreamFields } from "../../../../types/entityFields.ts";
 
 const id = z.string().trim().min(1);
 const component = z.strictObject({
@@ -21,8 +22,16 @@ export const fullPageUpdateStepSchema = z.union([
   z.strictObject({
     kind: z.literal("update"),
     sectionId: id,
-    section: component,
-    componentIds: z.array(id),
+    edits: z.array(
+      z.strictObject({
+        componentId: id,
+        componentType: id,
+        path: z.string(),
+        value: z.union([z.string(), z.number(), z.boolean()]),
+        bindingOptions: z.array(z.string().nullable()).optional(),
+      })
+    ),
+    entityFields: z.custom<StreamFields>().optional(),
   }),
   z.strictObject({
     kind: z.literal("reorder"),

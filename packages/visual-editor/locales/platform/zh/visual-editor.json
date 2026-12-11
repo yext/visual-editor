@@ -386,6 +386,7 @@
   "kilometer_other": "公里",
   "knowledgeGraphContent": "知识图内容",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "根据意图调整页面",
     "applicationStopped": "已在应用任何更改之前取消",
     "appliedSuccessfully": "申请成功。",
     "applyingLayout": "正在应用布局...",

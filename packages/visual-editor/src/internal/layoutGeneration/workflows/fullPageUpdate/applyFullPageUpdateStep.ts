@@ -1,4 +1,6 @@
 import type { Permissions } from "@puckeditor/core";
+import { isDeepEqual } from "../../../../utils/deepEqual.ts";
+import { getSavedSectionFields } from "../savedSectionFields.ts";
 import type { PuckGenerationCatalog } from "../../../../utils/createPuckGenerationCatalog.ts";
 import {
   clone,
@@ -64,26 +66,25 @@ export const applyFullPageUpdateStep = <T extends Content>(
       { identityOnly: true }
     );
     const existing = saved.get(step.sectionId)!;
-    if (
-      step.section.props.id !== existing.props.id ||
-      step.section.type !== existing.type
-    ) {
-      throw new Error("Content updates must preserve the Section identity.");
-    }
-    for (const id of step.componentIds) {
-      const component = saved.get(id);
-      if (!component || !can("edit", component)) {
-        throw new Error("Editor permission denied: edit");
+    const fields = getSavedSectionFields(catalog, existing, step.entityFields);
+    const edits = step.edits.map(
+      ({ componentId, componentType, path, bindingOptions, value }) => {
+        const field = fields.context.find(
+          (field) =>
+            field.componentId === componentId &&
+            field.componentType === componentType &&
+            field.path === path
+        );
+        if (!field || !isDeepEqual(field.bindingOptions, bindingOptions)) {
+          throw new Error("Saved section field changed during the update.");
+        }
+        if (!can("edit", saved.get(componentId)!)) {
+          throw new Error("Editor permission denied: edit");
+        }
+        return { fieldId: field.fieldId, value };
       }
-    }
-    const owner = section!.collection.ownerId;
-    const siblings: SavedComponent[] = owner
-      ? saved.get(owner)!.props.content
-      : candidate.content;
-    siblings[siblings.indexOf(existing)] = {
-      ...existing,
-      props: clone(step.section.props),
-    };
+    );
+    fields.apply(edits);
     validateAuthored(catalog, candidate);
     return candidate;
   }

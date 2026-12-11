@@ -388,6 +388,7 @@
   "kilometer_other": "kilometry",
   "knowledgeGraphContent": "Treść wykresu wiedzy",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "Dostosuj stronę do zamierzeń",
     "applicationStopped": "Anulowano przed zastosowaniem jakichkolwiek zmian",
     "appliedSuccessfully": "Zastosowano pomyślnie.",
     "applyingLayout": "Stosuję układ…",

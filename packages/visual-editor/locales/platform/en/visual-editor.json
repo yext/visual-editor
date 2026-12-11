@@ -386,6 +386,7 @@
   "kilometer_other": "kilometers",
   "knowledgeGraphContent": "Knowledge Graph content",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "Adapt page to intent",
     "applicationStopped": "Cancelled before any changes were applied",
     "appliedSuccessfully": "Applied successfully.",
     "applyingLayout": "Applying layout…",

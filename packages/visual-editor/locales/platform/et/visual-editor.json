@@ -386,6 +386,7 @@
   "kilometer_other": "kilomeetrit",
   "knowledgeGraphContent": "Teadmiste graafi sisu",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "Kohandage leht vastavalt kavatsusele",
     "applicationStopped": "Tühistatud enne muudatuste rakendamist",
     "appliedSuccessfully": "Rakendati edukalt.",
     "applyingLayout": "Paigutuse rakendamine…",

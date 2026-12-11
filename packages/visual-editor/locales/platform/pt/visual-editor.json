@@ -387,6 +387,7 @@
   "kilometer_other": "quilômetros",
   "knowledgeGraphContent": "Conteúdo do gráfico de conhecimento",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "Adapte a página à intenção",
     "applicationStopped": "Cancelado antes de aplicar qualquer alteração",
     "appliedSuccessfully": "Aplicado com sucesso.",
     "applyingLayout": "Aplicando layout…",

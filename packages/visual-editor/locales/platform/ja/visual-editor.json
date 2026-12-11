@@ -386,6 +386,7 @@
   "kilometer_other": "キロメートル",
   "knowledgeGraphContent": "ナレッジグラフコンテンツ",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "ページを意図に合わせて調整する",
     "applicationStopped": "変更が適用される前にキャンセルされました",
     "appliedSuccessfully": "正常に適用されました。",
     "applyingLayout": "レイアウトを適用中…",

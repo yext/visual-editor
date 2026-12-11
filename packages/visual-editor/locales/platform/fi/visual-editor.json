@@ -386,6 +386,7 @@
   "kilometer_other": "kilometriä",
   "knowledgeGraphContent": "Tietokaavion sisältö",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "Mukauta sivu tarkoitukseen",
     "applicationStopped": "Peruutettu ennen muutosten käyttöönottoa",
     "appliedSuccessfully": "Sovellettu onnistuneesti.",
     "applyingLayout": "Otetaan asettelua käyttöön…",

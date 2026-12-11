@@ -263,12 +263,14 @@ it("updates only live matching Sections and preserves the shell and whole-block 
   const { result } = compiled.parseResponse(response([update])) as {
     result: { steps: FullPageUpdateStep[] };
   };
-  const changed = applyFullPageUpdateStep(catalog, page, result.steps[0]);
+  const live = structuredClone(page);
+  live.content[1].props.content[0].props.styles = "live style";
+  const changed = applyFullPageUpdateStep(catalog, live, result.steps[0]);
   expect(changed.content[0]).toEqual(page.content[0]);
   expect(changed.content[2]).toEqual(page.content[2]);
   expect(changed.content[1].props.content[0].props).toMatchObject({
     id: "seed",
-    styles: "keep me",
+    styles: "live style",
     content: [
       { props: { id: "text", text: "New intent", data: { field: "name" } } },
     ],
@@ -377,7 +379,7 @@ it("renders literal edits to a bound field and reports repeated copy across body
     sectionId: "seed",
     edits: [{ fieldId: field.fieldId, value: "Catering details" }],
   };
-  const apply = vi.fn(async () => {});
+  const apply = vi.fn(async (_step: FullPageUpdateStep): Promise<void> => {});
   const output = (coverage?: object[]) =>
     JSON.stringify({
       text: "Updated",
@@ -396,26 +398,19 @@ it("renders literal edits to a bound field and reports repeated copy across body
       },
     ])
   );
-  expect(apply).toHaveBeenCalledWith(
-    expect.objectContaining({
-      section: expect.objectContaining({
-        props: expect.objectContaining({
-          content: [
-            expect.objectContaining({
-              props: expect.objectContaining({
-                data: {
-                  field: "",
-                  constantValue: ["Catering details", "Two"],
-                  constantValueEnabled: true,
-                },
-              }),
-            }),
-          ],
-        }),
-      }),
-    }),
-    0
+  expect(apply).toHaveBeenCalledOnce();
+  const materialized = applyFullPageUpdateStep(
+    catalog,
+    page,
+    apply.mock.calls[0][0]
   );
+  expect(
+    materialized.content[0].props.content[0].props.content[0].props.data
+  ).toEqual({
+    field: "",
+    constantValue: ["Catering details", "Two"],
+    constantValueEnabled: true,
+  });
 });
 
 it("accepts identical binding assignments and rejects conflicting assignments before editing a saved Section", () => {
@@ -527,9 +522,13 @@ it("when intent generation streams a catering comparison, then the applied page 
     ],
   };
   let appliedPage = page;
+  const removed = Promise.withResolvers<void>();
   const applyFullPageUpdate = vi.fn(
     async (step: FullPageUpdateStep): Promise<void> => {
       appliedPage = applyFullPageUpdateStep(cateringCatalog, appliedPage, step);
+      if (step.kind === "remove") {
+        removed.resolve();
+      }
     }
   );
   const respond =
@@ -545,7 +544,7 @@ it("when intent generation streams a catering comparison, then the applied page 
       "Write new copy as a literal string edit"
     );
     expect(applyFullPageUpdate).not.toHaveBeenCalled();
-    return completed({
+    const output = JSON.stringify({
       text: "The draft compares three catering formats and links to ordering.",
       result: {
         action: "fullPageUpdate",
@@ -569,6 +568,36 @@ it("when intent generation streams a catering comparison, then the applied page 
         steps: [{ kind: "remove", sectionId: "second" }, addFormats],
       },
     });
+    const split = output.indexOf('},{"kind":"insert"') + 1;
+    const encoder = new TextEncoder();
+    return new Response(
+      new ReadableStream({
+        async start(controller): Promise<void> {
+          const send = (event: unknown): void => {
+            controller.enqueue(
+              encoder.encode(`data: ${JSON.stringify(event)}\n\n`)
+            );
+          };
+          send({
+            type: "response.output_text.delta",
+            delta: output.slice(0, split),
+          });
+          await removed.promise;
+          expect(applyFullPageUpdate).toHaveBeenCalledOnce();
+          expect(appliedPage.content[0].props.content).toEqual([first]);
+          send({
+            type: "response.output_text.delta",
+            delta: output.slice(split),
+          });
+          send({
+            type: "response.completed",
+            response: { status: "completed", output_text: output },
+          });
+          controller.close();
+        },
+      }),
+      { headers: { "content-type": "text/event-stream" } }
+    );
   });
   const signal = new AbortController().signal;
   const finishFullPageUpdate = vi.fn();
@@ -685,7 +714,7 @@ it("suppresses starter placeholder copy when a binding is cleared", () => {
       text: "",
     },
   };
-  const editable = getSavedSectionFields(catalog, paragraph, entity);
+  const editable = getSavedSectionFields(catalog, paragraph, entity, "copy");
   const binding = editable.context.find(({ path }) => path === "/data/field")!;
   expect(editable.apply([{ fieldId: binding.fieldId, value: 0 }])).toEqual([
     "paragraph",
@@ -764,6 +793,7 @@ it("when cards use a linked source, then backup copy is inactive until the sourc
     { fieldId: source.fieldId, value: 0 },
   ];
   expect(source.bindingOptions).toEqual([null]);
+  expect(() => fields.apply(edits.slice(0, 1))).toThrow(/manual list source/);
   expect(fields.schema.safeParse(edits).success).toBe(true);
   fields.apply(edits);
   expect(
@@ -919,5 +949,30 @@ it("when an intent needs a new section then generation mixes new and saved secti
     content: [
       { props: { text: "Write down your questions before the visit." } },
     ],
+  });
+});
+
+it("when creating with a saved section then the French override is preserved", (): void => {
+  const paragraph = {
+    type: "Text",
+    props: {
+      id: "paragraph",
+      data: {
+        field: "",
+        constantValueEnabled: true,
+        constantValue: { defaultValue: "Welcome", fr: "Bienvenue" },
+      },
+      text: "",
+    },
+  };
+  const fields = getSavedSectionFields(catalog, paragraph, entity, "create");
+  expect(fields.context.some(({ path }) => path.endsWith("/fr"))).toBe(false);
+  const english = fields.context.find(({ path }) =>
+    path.endsWith("/defaultValue")
+  )!;
+  fields.apply([{ fieldId: english.fieldId, value: "Hello" }]);
+  expect(paragraph.props.data.constantValue).toEqual({
+    defaultValue: "Hello",
+    fr: "Bienvenue",
   });
 });

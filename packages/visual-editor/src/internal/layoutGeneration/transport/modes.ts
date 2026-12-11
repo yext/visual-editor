@@ -55,7 +55,9 @@ export const compileGenerationRequest = (
       mode,
       savedSections,
       catalog,
-      currentData as Content,
+      mode === "create"
+        ? ((currentData as Content | undefined) ?? { content: [] })
+        : (currentData as Content),
       locales,
       entityFields
     );

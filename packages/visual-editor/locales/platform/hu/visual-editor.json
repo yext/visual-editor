@@ -386,6 +386,7 @@
   "kilometer_other": "kilométer",
   "knowledgeGraphContent": "Tudás grafikon tartalma",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "Az oldal hozzáigazítása a szándékhoz",
     "applicationStopped": "Megszakítva a módosítások alkalmazása előtt",
     "appliedSuccessfully": "Sikeresen alkalmazva.",
     "applyingLayout": "Elrendezés alkalmazása…",

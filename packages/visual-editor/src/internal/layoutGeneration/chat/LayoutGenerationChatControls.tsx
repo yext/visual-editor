@@ -213,7 +213,7 @@ export const LayoutGenerationChatComposer = ({
           className="local-editor-chat-adapt"
           disabled={busy || !draft.trim()}
         >
-          Adapt page to intent
+          {pt("layoutGenerationChat.adaptPageToIntent", "Adapt page to intent")}
         </button>
       )}
     </form>

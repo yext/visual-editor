@@ -386,6 +386,7 @@
   "kilometer_other": "kilometre",
   "knowledgeGraphContent": "Bilgi Grafik İçeriği",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "Sayfayı amaca göre uyarlayın",
     "applicationStopped": "Herhangi bir değişiklik uygulanmadan iptal edildi",
     "appliedSuccessfully": "Başarıyla uygulandı.",
     "applyingLayout": "Düzen uygulanıyor…",

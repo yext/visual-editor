@@ -387,6 +387,7 @@
   "kilometer_other": "kilometri",
   "knowledgeGraphContent": "Conținut grafic de cunoștințe",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "Adaptați pagina la intenție",
     "applicationStopped": "Anulat înainte de aplicarea oricăror modificări",
     "appliedSuccessfully": "Aplicat cu succes.",
     "applyingLayout": "Se aplică aspectul...",

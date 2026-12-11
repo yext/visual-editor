@@ -387,6 +387,7 @@
   "kilometer_other": "kilometara",
   "knowledgeGraphContent": "Sadržaj grafikona znanja",
   "layoutGenerationChat": {
+    "adaptPageToIntent": "Prilagodite stranicu namjeri",
     "applicationStopped": "Otkazano prije primjene bilo kakvih promjena",
     "appliedSuccessfully": "Uspješno primijenjeno.",
     "applyingLayout": "Primjena izgleda...",
