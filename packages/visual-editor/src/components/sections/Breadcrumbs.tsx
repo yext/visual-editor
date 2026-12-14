@@ -12,7 +12,7 @@ import {
 } from "../../utils/themeConfigOptions.ts";
 import { resolveComponentData } from "../../utils/resolveComponentData.tsx";
 import { setDeep } from "@puckeditor/core";
-import { AnalyticsScopeProvider } from "@yext/pages-components";
+import { AnalyticsScopeProvider } from "@yext/pages-components/core";
 import { ComponentErrorBoundary } from "../../internal/components/ComponentErrorBoundary.tsx";
 import { resolveBreadcrumbs } from "../../utils/urls/resolveBreadcrumbs.ts";
 import { YextEntityField } from "../../editor/YextEntityFieldSelector.tsx";

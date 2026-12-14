@@ -11,7 +11,7 @@ import {
   Facets,
   NumericalFacet,
   StandardFacet,
-} from "@yext/search-ui-react";
+} from "@yext/search-ui-react/core";
 import React from "react";
 import { type MultiSelectorOption } from "../../../fields/MultiSelectorField.tsx";
 import { useCollapse } from "react-collapsed";

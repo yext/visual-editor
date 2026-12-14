@@ -1,4 +1,4 @@
-import type { LinkType } from "@yext/pages-components";
+import type { LinkType } from "@yext/pages-components/core";
 import { useEffect, useState } from "react";
 import { isNonNormalizableLinkType } from "../../utils/normalizeLink.ts";
 

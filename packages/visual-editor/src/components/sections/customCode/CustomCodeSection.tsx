@@ -1,6 +1,6 @@
 import React from "react";
 import { CodeXml } from "lucide-react";
-import { AnalyticsScopeProvider } from "@yext/pages-components";
+import { AnalyticsScopeProvider } from "@yext/pages-components/core";
 import { VisibilityWrapper } from "../../atoms/visibilityWrapper.tsx";
 import { msg, pt } from "../../../utils/i18n/platform.ts";
 import { WithId, WithPuckProps } from "@puckeditor/core";

@@ -1,4 +1,4 @@
-import { getDirections } from "@yext/pages-components";
+import { getDirections } from "@yext/pages-components/core";
 import { getCTAType } from "../../internal/utils/ctaFieldUtils.ts";
 import { i18nPageInstance } from "../../utils/i18n/i18nInstances.ts";
 import {

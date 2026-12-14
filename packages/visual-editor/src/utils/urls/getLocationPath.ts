@@ -1,5 +1,5 @@
 import { normalizeSlug } from "../slugifier.ts";
-import { AddressType } from "@yext/pages-components";
+import { AddressType } from "@yext/pages-components/core";
 import { isPrimaryLocale } from "./resolveUrlFromPathInfo.ts";
 import { StreamDocument } from "../types/StreamDocument.ts";
 

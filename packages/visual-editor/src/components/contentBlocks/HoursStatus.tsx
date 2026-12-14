@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { PuckComponent } from "@puckeditor/core";
-import { HoursType } from "@yext/pages-components";
+import { HoursType } from "@yext/pages-components/core";
 import { useDocument } from "../../hooks/useDocument.tsx";
 import { resolveComponentData } from "../../utils/resolveComponentData.tsx";
 import { EntityField } from "../../editor/EntityField.tsx";

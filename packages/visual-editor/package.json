@@ -153,6 +153,7 @@
     "jest-axe": "^10.0.0",
     "jsdom": "^24.1.1",
     "lint-staged": "^15.2.7",
+    "mapbox-gl": "3.36.1",
     "pixelmatch": "^7.1.0",
     "playwright": "1.65.0",
     "pngjs": "^7.0.0",

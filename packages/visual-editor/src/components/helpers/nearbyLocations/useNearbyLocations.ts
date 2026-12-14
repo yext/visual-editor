@@ -1,6 +1,6 @@
 import { useQuery, UseQueryResult } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { AddressType, HoursType } from "@yext/pages-components";
+import { AddressType, HoursType } from "@yext/pages-components/core";
 import { StreamDocument } from "../../../utils/types/StreamDocument.ts";
 import { fetchNearbyLocations } from "./utils.ts";
 

@@ -9,7 +9,7 @@ import {
   AddressType,
   getDirections,
   Address as RenderAddress,
-} from "@yext/pages-components";
+} from "@yext/pages-components/core";
 import { useDocument } from "../../hooks/useDocument.tsx";
 import { EntityField } from "../../editor/EntityField.tsx";
 import { YextEntityField } from "../../editor/YextEntityFieldSelector.tsx";

@@ -1,5 +1,5 @@
 import { ReactNode, useEffect } from "react";
-import mapboxPackageJson from "mapbox-gl/package.json" with { type: "json" };
+import { loadMapboxRuntime } from "../../utils/mapboxRuntime.ts";
 
 /**
  * For use in Puck's iframe override. Loads the Mapbox script and stylesheet into the iframe document.
@@ -12,25 +12,9 @@ export const loadMapboxIntoIframe = ({
   document?: Document | undefined;
 }) => {
   useEffect(() => {
-    if (!document) {
-      return;
-    }
-
-    // Ensure Mapbox script is loaded in the iframe
-    if (!document.getElementById("mapbox-script")) {
-      const script = document.createElement("script");
-      script.id = "mapbox-script";
-      script.src = `https://api.mapbox.com/mapbox-gl-js/v${mapboxPackageJson.version}/mapbox-gl.js`;
-      document.body.appendChild(script);
-    }
-
-    // Ensure Mapbox stylesheet is loaded in the iframe
-    if (!document.getElementById("mapbox-stylesheet")) {
-      const link = document.createElement("link");
-      link.id = "mapbox-stylesheet";
-      link.href = `https://api.mapbox.com/mapbox-gl-js/v${mapboxPackageJson.version}/mapbox-gl.css`;
-      link.rel = "stylesheet";
-      document.body.appendChild(link);
+    if (document) {
+      // The locator reports a load failure if the preview contains a map.
+      void loadMapboxRuntime(document).catch(() => undefined);
     }
   }, [document]);
   return <>{children}</>;

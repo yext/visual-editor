@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { PuckComponent } from "@puckeditor/core";
-import { DayOfWeekNames, HoursType } from "@yext/pages-components";
+import { DayOfWeekNames, HoursType } from "@yext/pages-components/core";
 import "@yext/pages-components/style.css";
 import { EntityField } from "../../editor/EntityField.tsx";
 import { HoursTableAtom } from "../atoms/hoursTable.tsx";

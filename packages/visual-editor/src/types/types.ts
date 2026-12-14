@@ -1,4 +1,4 @@
-import { ImageType, CTA as CTAType } from "@yext/pages-components";
+import { ImageType, CTA as CTAType } from "@yext/pages-components/core";
 import { AssetImageType } from "./images.ts";
 import { AssetVideo } from "./videos.ts";
 

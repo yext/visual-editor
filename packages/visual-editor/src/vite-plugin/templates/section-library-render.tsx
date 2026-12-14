@@ -2,7 +2,7 @@
 import "@yext/visual-editor/style.css";
 import "../index.css";
 import { type Data, resolveAllData } from "@puckeditor/core";
-import { AnalyticsProvider, SchemaWrapper } from "@yext/pages-components";
+import { AnalyticsProvider, SchemaWrapper } from "@yext/pages-components/core";
 import {
   type GetHeadConfig,
   type GetPath,
@@ -35,7 +35,6 @@ import {
 } from "@yext/visual-editor/section-library-support";
 import { sectionLibraryConfig } from "__SECTION_LIBRARY_CONFIG_PATH__";
 import { translationLoaders } from "../library/.generated/i18n";
-/* SECTION_LIBRARY_MAPBOX_IMPORT */
 /* SECTION_LIBRARY_MIGRATION_REGISTRY */
 
 const layoutId = "__SECTION_LIBRARY_LAYOUT_ID__";

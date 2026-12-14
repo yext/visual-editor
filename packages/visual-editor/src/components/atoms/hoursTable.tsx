@@ -1,5 +1,5 @@
 import "./hours.css";
-import { HoursTable, HoursTableProps } from "@yext/pages-components";
+import { HoursTable, HoursTableProps } from "@yext/pages-components/core";
 import { useTranslation } from "react-i18next";
 import { themeManagerCn } from "../../utils/cn.ts";
 

@@ -2,7 +2,7 @@ import {
   OpeningHoursSchema,
   OpeningHoursSpecificationSchema,
   PhotoGallerySchema,
-} from "@yext/pages-components";
+} from "@yext/pages-components/core";
 import { StreamDocument } from "../types/StreamDocument.ts";
 import { embeddedFieldRegex, findField } from "../resolveYextEntityField.ts";
 import { removeEmptyValues } from "./helpers.ts";

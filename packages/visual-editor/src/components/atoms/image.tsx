@@ -3,7 +3,7 @@ import {
   ComplexImageType,
   Image as ImageComponent,
   ImageType,
-} from "@yext/pages-components";
+} from "@yext/pages-components/core";
 import { resolveComponentData } from "../../utils/resolveComponentData.tsx";
 import { themeManagerCn } from "../../utils/cn.ts";
 import { useDocument } from "../../hooks/useDocument.tsx";
