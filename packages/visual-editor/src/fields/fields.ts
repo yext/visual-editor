@@ -4,7 +4,7 @@ export type {
   FieldGenerationMetadata,
 } from "../types/layoutGeneration.ts";
 import { createElement, type CSSProperties, type ReactElement } from "react";
-import type { LinkType } from "@yext/pages-components/core";
+import type { LinkType } from "@yext/pages-components";
 import type { ResolvedThemeColor } from "../utils/colors.ts";
 import type {
   ArrayField,

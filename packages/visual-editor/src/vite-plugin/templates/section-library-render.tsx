@@ -2,7 +2,7 @@
 import "@yext/visual-editor/style.css";
 import "../index.css";
 import { type Data, resolveAllData } from "@puckeditor/core";
-import { AnalyticsProvider, SchemaWrapper } from "@yext/pages-components/core";
+import { AnalyticsProvider, SchemaWrapper } from "@yext/pages-components";
 import {
   type GetHeadConfig,
   type GetPath,

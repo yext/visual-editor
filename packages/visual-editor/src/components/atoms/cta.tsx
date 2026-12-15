@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, LinkType } from "@yext/pages-components/core";
+import { Link, LinkType } from "@yext/pages-components";
 import { Button, ButtonProps } from "./button.js";
 import { ThemeColor } from "../../utils/themeConfigOptions.ts";
 import { normalizeLink } from "../../utils/normalizeLink.ts";
@@ -10,7 +10,7 @@ import { useBackground } from "../../hooks/useBackground.tsx";
 import { useDocument } from "../../hooks/useDocument.tsx";
 import { useCtaTrackingLink } from "../../internal/hooks/useCtaTrackingLink.ts";
 import { FaAngleRight, FaExternalLinkAlt } from "react-icons/fa";
-import { getDirections } from "@yext/pages-components/core";
+import { getDirections } from "@yext/pages-components";
 import { PresetImageType, FOOD_DELIVERY_SERVICES } from "../../types/types.ts";
 import { presetImageIcons } from "../../utils/presetImageIcons.tsx";
 import {

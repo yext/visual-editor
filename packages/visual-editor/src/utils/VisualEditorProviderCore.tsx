@@ -1,5 +1,5 @@
 import React from "react";
-import { useAnalytics } from "@yext/pages-components/core";
+import { useAnalytics } from "@yext/pages-components";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { I18nextProvider } from "react-i18next";
 import { ErrorProvider } from "../contexts/ErrorContext.tsx";

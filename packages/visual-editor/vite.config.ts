@@ -36,7 +36,6 @@ export default defineConfig(() => ({
         "@puckeditor/core",
         "uuid",
         "@yext/pages-components",
-        "@yext/pages-components/core",
         "mapbox-gl",
         "@yext/search-headless-react",
         "@yext/search-ui-react",

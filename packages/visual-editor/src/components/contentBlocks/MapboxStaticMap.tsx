@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Coordinate } from "@yext/pages-components/core";
+import { Coordinate } from "@yext/pages-components";
 import { EntityField } from "../../editor/EntityField.tsx";
 import { resolveComponentData } from "../../utils/resolveComponentData.tsx";
 import { useDocument } from "../../hooks/useDocument.tsx";

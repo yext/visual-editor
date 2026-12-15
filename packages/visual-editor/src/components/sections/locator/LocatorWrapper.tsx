@@ -10,7 +10,7 @@ import {
   useSearchActions,
   useSearchState,
 } from "@yext/search-headless-react";
-import { useAnalytics } from "@yext/pages-components/core";
+import { useAnalytics } from "@yext/pages-components";
 import {
   AnalyticsProvider,
   AppliedFilters,

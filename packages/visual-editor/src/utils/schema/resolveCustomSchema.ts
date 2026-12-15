@@ -16,7 +16,7 @@ import {
   PhotoSchema,
   ReviewSchema,
   AggregateRatingSchema,
-} from "@yext/pages-components/core";
+} from "@yext/pages-components";
 import { richTextHtmlToPlainText } from "../plainText.ts";
 import { normalizeSlug } from "../slugifier.ts";
 import { getLocalBusinessSubtype } from "./helpers.ts";

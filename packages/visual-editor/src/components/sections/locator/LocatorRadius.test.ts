@@ -68,7 +68,7 @@ vi.mock("@yext/search-ui-react/core", () => ({
     .mockRejectedValue(new Error("Geolocation unavailable")),
   executeSearch: () => mocks.actions.executeVerticalQuery(),
 }));
-vi.mock("@yext/pages-components/core", () => ({
+vi.mock("@yext/pages-components", () => ({
   useAnalytics: () => undefined,
 }));
 vi.mock("react-i18next", async (importOriginal) => ({

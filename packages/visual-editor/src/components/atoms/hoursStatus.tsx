@@ -2,7 +2,7 @@ import {
   HoursStatus as HoursStatusJS,
   HoursType,
   StatusParams,
-} from "@yext/pages-components/core";
+} from "@yext/pages-components";
 import { themeManagerCn } from "../../utils/cn.ts";
 import * as React from "react";
 import { TFunction } from "i18next";

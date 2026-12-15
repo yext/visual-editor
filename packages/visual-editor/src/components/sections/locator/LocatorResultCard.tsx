@@ -42,7 +42,7 @@ import {
   getDirections,
   HoursType,
   ListingType,
-} from "@yext/pages-components/core";
+} from "@yext/pages-components";
 import {
   HoursTableProps,
   HoursTableStyleFields,

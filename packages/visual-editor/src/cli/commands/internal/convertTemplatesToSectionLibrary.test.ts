@@ -50,7 +50,7 @@ describe("convertTemplatesToSectionLibrary", () => {
       [
         'import type { YextComponentConfig } from "@yext/visual-editor";',
         'import { YextExternal } from "@example/components";',
-        'import { AnalyticsScopeProvider } from "@yext/pages-components/core";',
+        'import { AnalyticsScopeProvider } from "@yext/pages-components";',
         "",
         "type YextBannerProps = { title: string };",
         "const YextBadge = () => <span />;",

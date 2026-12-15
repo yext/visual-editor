@@ -1,4 +1,4 @@
-import { ImageType } from "@yext/pages-components/core";
+import { ImageType } from "@yext/pages-components";
 import { TranslatableString } from "./types.ts";
 
 /** Describes the possible image fill types. */

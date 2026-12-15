@@ -52,8 +52,8 @@ vi.mock("react-i18next", async (importOriginal) => ({
     i18n: { language: "en" },
   }),
 }));
-vi.mock("@yext/pages-components/core", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@yext/pages-components/core")>()),
+vi.mock("@yext/pages-components", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@yext/pages-components")>()),
   useAnalytics: () => undefined,
 }));
 vi.mock("@yext/search-headless-react", async (importOriginal) => ({
