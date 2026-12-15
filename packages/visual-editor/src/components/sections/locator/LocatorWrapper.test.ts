@@ -7,7 +7,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { OnDragHandler, OnSelectParams } from "@yext/search-ui-react";
+import type { OnDragHandler, OnSelectParams } from "@yext/search-ui-react/core";
 import type { State } from "@yext/search-headless-react";
 import type { WithPuckProps } from "@puckeditor/core";
 import type { StreamDocument } from "../../../utils/types/StreamDocument.ts";
@@ -64,8 +64,8 @@ vi.mock("@yext/search-headless-react", async (importOriginal) => ({
     selector(mocks.state as unknown as State),
   SearchHeadlessProvider: ({ children }: React.PropsWithChildren) => children,
 }));
-vi.mock("@yext/search-ui-react", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@yext/search-ui-react")>()),
+vi.mock("@yext/search-ui-react/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@yext/search-ui-react/core")>()),
   AnalyticsProvider: ({ children }: React.PropsWithChildren) => children,
   SearchI18nextProvider: ({ children }: React.PropsWithChildren) => children,
   useAnalytics: () => undefined,

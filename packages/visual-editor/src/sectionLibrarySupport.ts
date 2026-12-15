@@ -130,6 +130,7 @@ export {
 } from "./hooks/useDocument.tsx";
 export { gatherSlotStyles, useGetCardSlots } from "./hooks/useGetCardSlots.tsx";
 export { usePreviewWindow } from "./hooks/usePreviewWindow.ts";
+export { useMapboxRuntime } from "./utils/mapboxRuntime.ts";
 export {
   getViewport,
   useWindowWidth,

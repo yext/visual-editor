@@ -1,5 +1,5 @@
 import { setDeep } from "@puckeditor/core";
-import { CardProps } from "@yext/search-ui-react";
+import { CardProps } from "@yext/search-ui-react/core";
 import { Result } from "@yext/search-headless-react";
 import React from "react";
 import { useTranslation } from "react-i18next";

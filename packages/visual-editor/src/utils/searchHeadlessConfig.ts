@@ -4,7 +4,7 @@ import {
   Environment,
   HeadlessConfig,
 } from "@yext/search-headless-react";
-import { SearchAnalyticsConfig } from "@yext/search-ui-react";
+import { SearchAnalyticsConfig } from "@yext/search-ui-react/core";
 
 const EXPERIENCE_VERSION = "PRODUCTION";
 

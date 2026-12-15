@@ -39,6 +39,8 @@ export default defineConfig(() => ({
         "mapbox-gl",
         "@yext/search-headless-react",
         "@yext/search-ui-react",
+        "@yext/search-ui-react/core",
+        "@yext/search-ui-react/mapbox",
         "react-i18next",
         "i18next",
       ],

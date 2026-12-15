@@ -4,7 +4,7 @@ import {
   CardProps,
   Coordinate,
   useCardAnalyticsCallback,
-} from "@yext/search-ui-react";
+} from "@yext/search-ui-react/core";
 import { Background } from "../../atoms/background.tsx";
 import {
   backgroundColors,

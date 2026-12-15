@@ -13,7 +13,7 @@ import {
   type NearFilterValue,
   type SelectableStaticFilter,
 } from "@yext/search-headless-react";
-import { getUserLocation, type FilterSearch } from "@yext/search-ui-react";
+import { getUserLocation, type FilterSearch } from "@yext/search-ui-react/core";
 import type { FilterModal } from "./Filters.tsx";
 import type { LocatorMap } from "./Map.tsx";
 import type { LocatorProps } from "./Locator.tsx";
@@ -52,7 +52,7 @@ vi.mock("@yext/search-headless-react", async (importOriginal) => ({
   useSearchState: (selector: (state: typeof mocks.state) => unknown) =>
     selector(mocks.state),
 }));
-vi.mock("@yext/search-ui-react", () => ({
+vi.mock("@yext/search-ui-react/core", () => ({
   AnalyticsProvider: ({ children }: React.PropsWithChildren) => children,
   SearchI18nextProvider: ({ children }: React.PropsWithChildren) => children,
   useAnalytics: () => undefined,
@@ -68,7 +68,9 @@ vi.mock("@yext/search-ui-react", () => ({
     .mockRejectedValue(new Error("Geolocation unavailable")),
   executeSearch: () => mocks.actions.executeVerticalQuery(),
 }));
-vi.mock("@yext/pages-components", () => ({ useAnalytics: () => undefined }));
+vi.mock("@yext/pages-components", () => ({
+  useAnalytics: () => undefined,
+}));
 vi.mock("react-i18next", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-i18next")>()),
   useTranslation: () => ({
