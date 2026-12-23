@@ -1,3 +1,9 @@
+#### 1.5.1 (2026-12-23)
+
+##### Bug Fixes
+
+- prevent drops into directory card slots ([#1413](https://github.com/yext/visual-editor/pull/1413)) ([a1a8d722](https://github.com/yext/visual-editor/commit/a1a8d7227ac62bad0893e9a9cdb07509c1093b32))
+
 #### 1.5.0 (2026-12-01)
 
 ##### New Features
